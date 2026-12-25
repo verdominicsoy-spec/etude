@@ -24,15 +24,14 @@ svg.i{width:22px;height:22px;display:block;flex:none;fill:none;stroke:currentCol
 @media(display-mode:standalone),(display-mode:fullscreen){html,body{height:100vh}}
 .short{--sb:0px!important}
 
-#app{position:fixed;inset:0;display:grid;grid-template:minmax(0,1fr) auto/minmax(0,1fr);gap:26px;padding:calc(var(--st) + 10px) calc(var(--sr) + 12px) max(calc(var(--sb) - 6px),12px) calc(var(--sl) + 12px)}
+#app{position:fixed;inset:0;display:grid;grid-template:minmax(0,1fr) auto/minmax(0,1fr);gap:16px;padding:calc(var(--st) + 10px) calc(var(--sr) + 12px) max(calc(var(--sb) - 6px),12px) calc(var(--sl) + 12px)}
 #wall{position:relative;display:grid;grid-template-rows:auto minmax(0,1fr) auto;gap:8px}
 
-/* the card, whose top edge is the horizon */
-#card{position:relative;padding:38px 18px 18px;isolation:isolate}
+/* the card, one more sheet of cut paper */
+#card{position:relative;padding:20px 18px 18px;isolation:isolate}
 #sheet{position:absolute;inset:0;z-index:-2;filter:drop-shadow(0 4px 12px rgba(0,0,0,.24))}#sheet svg{width:100%;height:100%;overflow:visible;display:block}#sheet path{fill:var(--card);stroke:color-mix(in srgb,var(--ink) 16%,transparent)}
 #grain{position:absolute;inset:0;z-index:-1;background:var(--grain) 0 0/85px;pointer-events:none}
-#arc{position:absolute;left:34px;right:34px;top:0;height:24px;width:calc(100% - 68px);overflow:visible;pointer-events:none}
-#arc path{fill:none;stroke-linecap:round}.bed{stroke:color-mix(in srgb,var(--ink) 20%,transparent);stroke-width:2}.run{stroke:var(--clay);stroke-width:4}.halo{fill:var(--clay);opacity:.22}.dot{fill:var(--clay)}
+#bar{height:4px;border-radius:2px;margin-bottom:16px;background:color-mix(in srgb,var(--ink) 16%,transparent)}#bar i{display:block;width:0;height:100%;border-radius:2px;background:var(--clay)}.live #bar{display:none}.live.done #bar{display:block}
 #card h2{font-size:24px;line-height:1.15;letter-spacing:-.01em}
 .sub{font-size:15px;color:var(--dim)}.up{color:var(--say)}
 .line{display:flex;align-items:center;gap:12px}.line>.g{flex:1}
@@ -71,7 +70,7 @@ svg.i{width:22px;height:22px;display:block;flex:none;fill:none;stroke:currentCol
 /* home: a poster */
 .home #app{background:linear-gradient(var(--ground) 50%,var(--shade) 50%)}.home #card{z-index:1}
 .home #wall{display:block}
-#poster{position:fixed;inset:0 0 calc(var(--ch,200px) - 40px);overflow:hidden;background:var(--ground)}#poster svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
+#poster{position:fixed;inset:0 0 calc(var(--ch,200px) - 24px);overflow:hidden;background:var(--ground)}#poster svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
 #poster h1{position:absolute;left:calc(var(--sl) + 24px);top:calc(var(--st) + 22px);font-size:clamp(52px,16vmin,92px);line-height:.95;letter-spacing:-.03em}
 #poster p{position:absolute;left:calc(var(--sl) + 26px);top:calc(var(--st) + 30px + clamp(52px,16vmin,92px));color:var(--dim);font-size:17px}
 .big{font-size:46px;line-height:1;letter-spacing:-.02em;font-variant-numeric:tabular-nums}
@@ -90,7 +89,7 @@ svg.i{width:22px;height:22px;display:block;flex:none;fill:none;stroke:currentCol
 .sun{animation:rise 1s .2s var(--spring) both}@keyframes rise{from{transform:translateY(60%)}}
 #body.in{animation:come .35s var(--ease)}@keyframes come{from{opacity:0;transform:translateY(10px)}}
 
-@media(max-height:620px) and (max-aspect-ratio:1/1){#card{padding:34px 16px 14px}#card h2{font-size:21px}.acts{margin-top:10px}.moves{margin-top:4px}#app{gap:20px}.live .moves{display:none}}
+@media(max-height:620px) and (max-aspect-ratio:1/1){#card{padding:16px 16px 14px}#card h2{font-size:21px}.acts{margin-top:10px}.moves{margin-top:4px}#app{gap:12px}.live .moves{display:none}}
 /* Duo open, and other wide screens. The card sits bottom right, under your thumb */
 @media(min-width:560px) and (min-aspect-ratio:1/1){
 #app{grid-template:minmax(0,1fr)/minmax(0,1fr) minmax(250px,34%);gap:22px;padding-top:calc(var(--st) + 14px);padding-bottom:max(var(--sb),14px)}
@@ -99,3 +98,4 @@ svg.i{width:22px;height:22px;display:block;flex:none;fill:none;stroke:currentCol
 .home #wall{grid-area:1/1/2/3}#poster{bottom:0}#poster svg{transform:translate(-15%,10%)}#poster p{max-width:8em}.home #card{grid-area:1/2;z-index:1}.home #app{gap:0}#app{isolation:isolate}
 .acts{flex-wrap:wrap}.live .acts .round{flex:0 0 50px}}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+#bar[hidden]{display:none}

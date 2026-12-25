@@ -12,7 +12,7 @@ const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)) } catch 
 /* ---------- rating ---------- */
 const RANKS = [['Haiku', 0], ['Sonnet', 800], ['Opus', 1200], ['Fable', 1600], ['Mythos', 2000]];
 const rank = e => RANKS.findLast(r => e >= r[1]), above = e => RANKS.find(r => r[1] > e);
-// How far through your rank you are, for the horizon
+// How far through your rank you are
 const climb = e => { const a = rank(e)[1], b = above(e)?.[1] ?? 2400, lo = a || 300; return clamp((e - lo) / (b - lo), .02, .98) };
 const LOW = RUNGS[0].elo, HIGH = RUNGS.at(-1).elo;
 // The opponent sits at your rating and leans the way your last few games went.
@@ -69,18 +69,13 @@ function cut(w, h, c = Math.min(w, h) * .3) {
 }
 const trim = new ResizeObserver(L => { for (const { target: e } of L) { const w = e.offsetWidth, h = e.offsetHeight; if (w && h) e.style.setProperty('--cut', `path("${cut(w, h, e.id === 'face' ? 9 : undefined)}")`) } });
 const snip = root => root.querySelectorAll('.cut').forEach(e => trim.observe(e));
-const RISE = 24, SIDE = 34;
-function hill() {
-  document.documentElement.style.setProperty('--ch', $('#card').offsetHeight + 'px'); const w = $('#card').offsetWidth, h = $('#card').offsetHeight, s = SIDE, u = RISE + s * 4 * RISE / Math.max(1, w - 2 * s), r = 30;
-  const p = `M${s} ${RISE}Q${w / 2} ${-RISE} ${w - s} ${RISE}Q${w} ${u} ${w} ${u + s * .9}V${h - r}Q${w} ${h} ${w - r} ${h}H${r}Q0 ${h} 0 ${h - r}V${u + s * .9}Q0 ${u} ${s} ${RISE}Z`;
-  $('#sheet').innerHTML = `<svg><path d="${p}"/></svg>`; $('#grain').style.clipPath = `path("${p}")`; $('#arc .bed').setAttribute('d', `M0 ${RISE}Q${(w - 2 * s) / 2} ${-RISE} ${w - 2 * s} ${RISE}`); dot(at);
+function sheet() {
+  const c = $('#card'), w = c.offsetWidth, h = c.offsetHeight, p = cut(w, h, 26); document.documentElement.style.setProperty('--ch', h + 'px');
+  $('#sheet').innerHTML = `<svg><path d="${p}"/></svg>`; $('#grain').style.clipPath = `path("${p}")`;
 }
-// The dot walks the horizon
+// The clay line: how far to the next rank, or who's better when you look back
 let at = .5, walk;
-function dot(t) {
-  at = t; const w = $('#card').offsetWidth - 2 * SIDE, x = w * t, y = RISE * (1 - 4 * t * (1 - t)); $('#arc .run').setAttribute('d', `M0 ${RISE}Q${w * t / 2} ${RISE - 2 * RISE * t} ${x} ${y}`);
-  document.querySelectorAll('#arc circle').forEach(c => { c.setAttribute('cx', x); c.setAttribute('cy', y) });
-}
+const dot = t => { at = t; $('#bar i').style.width = t * 100 + '%' };
 function go(t, ms = 700) { cancelAnimationFrame(walk); if (still.matches) return dot(t); const a = at, t0 = performance.now(), f = n => { const k = clamp((n - t0) / ms, 0, 1), e = k < .5 ? 4 * k ** 3 : 1 - (2 - 2 * k) ** 3 / 2; dot(a + (t - a) * e); if (k < 1) walk = requestAnimationFrame(f) }; walk = requestAnimationFrame(f) }
 
 /* ---------- the game on screen ---------- */
@@ -140,7 +135,6 @@ function people(P) {
   const n = [0, 1].map(() => [0, 8, 2, 2, 2, 1, 1]); let sum = 0; P.b.forEach((p, s) => { if (p && !(s & 136)) { n[p >> 3][p & 7]--; sum += (p >> 3 ? -1 : 1) * [0, 1, 3, 3, 5, 9, 0][p & 7] } }); if (G.me) sum = -sum;
   const took = c => { let h = ''; for (const k of [5, 4, 3, 2, 1]) for (let i = 0; i < n[c ^ 1][k]; i++) h += use((c ^ 1) << 3 | k).replace('class="', `class="${i ? '' : 'n '}`); const d = c === G.me ? sum : -sum; return `<span class="took">${h}${d > 0 ? `<i>+${d}</i>` : ''}</span>` };
   $('#them').innerHTML = `<b>${rank(G.bot)[0]}</b><span class="elo">${G.bot}</span>${took(G.me ^ 1)}`; $('#us').innerHTML = `<b>You</b><span class="elo">${G.res ? G.was : S.elo}</span>${took(G.me)}`;
-  if (live()) go(clamp(.5 + sum / 24, .04, .96));
 }
 
 /* ---------- touching the board ---------- */
@@ -189,6 +183,7 @@ function panel() {
     const chk = G.pos.check(), mine = G.pos.side === G.me, away = V !== G.moves.length;
     h = `<h2>${away ? 'Looking back' : confirmFlag ? 'Give this one up?' : mine ? chk ? 'You’re in check' : 'Your move' : hint === -1 ? 'Looking' : `${rank(G.bot)[0]} is thinking`}</h2><p class="sub">${away ? 'Tap the board to come back' : hint > 0 ? `Try ${G.pos.san(hint)}` : hint === -1 ? 'Finding you something' : esc(G.open || (G.me ? 'You have black' : 'You have white'))}${G.free ? '. Not rated' : ''}</p>${list()}<div class="acts">${confirmFlag ? btn('no', 'Keep playing', 'go') + btn('yes', 'Resign') : rnd1('shut', 'home', 'Home') + '<span style="flex:1"></span>' + rnd1('hint', 'hint', G.free ? 'Hint' : 'Hint, makes the game unrated', !mine || busy || hint === -1) + rnd1('undo', 'back', G.free ? 'Take back' : 'Take back, makes the game unrated', G.moves.length < 1 + G.me) + rnd1('flag', 'flag', 'Resign', G.moves.length < 2)}</div>`;
   }
+  document.body.classList.toggle('done', screen === 'play' && !!G.res); $('#bar').hidden = screen === 'home' && !S.elo;
   const sc = $('.moves')?.scrollLeft || 0; b.innerHTML = h; b.dataset.s = k; if (was !== k) { b.classList.remove('in'); b.offsetWidth; b.classList.add('in') } snip(b);
   const m = $('.moves'), on = m?.querySelector('.on'); if (on) { m.scrollLeft = sc; const x = on.offsetLeft - m.offsetLeft - m.clientWidth / 2; m.scrollTo({ left: x, top: on.offsetTop - m.offsetTop - 60, behavior: still.matches ? 'auto' : 'smooth' }) }
 }
@@ -201,7 +196,7 @@ async function weigh() { // what the engine makes of the move on screen
 function show(s) {
   screen = s; confirmFlag = false; document.body.className = s === 'home' ? 'home' : s === 'play' ? 'live' : 'look';
   if (s === 'home') $('#wall').innerHTML = `<div id="poster"><svg viewBox="0 0 400 420" preserveAspectRatio="xMidYMax slice" aria-hidden="true"><circle class="sun" cx="232" cy="262" r="96" fill="#D97757"/><path d="M-300 330Q60 190 420 300T900 300V900H-300Z" fill="var(--lit)"/><path d="M-300 420Q200 210 700 420V900H-300Z" fill="var(--shade)"/><g class="b" transform="translate(76 152) rotate(-2 90 90) scale(1.9)"><use href="#p6" width="100" height="100"/></g><g class="w" transform="translate(236 252) rotate(4 40 40) scale(.8)"><use href="#p1" width="100" height="100"/></g></svg><i style="position:absolute;inset:0;background:var(--grain) 0 0/85px"></i><h1>Étude</h1><p>Chess that keeps up with you</p></div>`;
-  else board(); panel(); hill();
+  else board(); panel(); sheet();
 }
 const day = d => new Date(d).toLocaleDateString('en-GB', { day: 'numeric', month: 'long' });
 function mini(g) { const P = play(g.moves); let h = ''; P.b.forEach((p, s) => { if (s & 136) return; let x = s & 7, y = 7 - (s >> 4); if (g.me) { x = 7 - x; y = 7 - y } h += `<rect x="${x * 10}" y="${y * 10}" width="10.05" height="10.05" fill="var(--${(x + y) % 2 ? 'shade' : 'lit'})"/>`; if (p) h += `<use href="#p${p & 7}" class="${p >> 3 ? 'b' : 'w'}" x="${x * 10}" y="${y * 10}" width="10" height="10"/>` }); return `<svg viewBox="0 0 80 80" width="100%" style="display:block" aria-hidden="true">${h}</svg>` }
@@ -231,7 +226,7 @@ addEventListener('keydown', e => { if (e.key === 'Escape' && !$('#over').hidden)
 function paper() { document.documentElement.dataset.mode = S.opt.mode; grain(); const c = getComputedStyle(document.body).backgroundColor; document.querySelectorAll('meta[name=theme-color]').forEach(m => m.content = c) }
 matchMedia('(prefers-color-scheme:dark)').addEventListener('change', paper);
 function shape() { document.documentElement.classList.toggle('short', matchMedia('(display-mode:standalone),(display-mode:fullscreen)').matches && $('#probe').offsetHeight - $('#app').offsetHeight > 20) }
-new ResizeObserver(hill).observe($('#card')); new ResizeObserver(shape).observe($('#app')); addEventListener('scroll', () => scrollY && scrollTo(0, 0));
+new ResizeObserver(sheet).observe($('#card')); new ResizeObserver(shape).observe($('#app')); addEventListener('scroll', () => scrollY && scrollTo(0, 0));
 boot(); paper(); show('home'); shape();
 // On its own site it's an app that works offline. Inside Claude there's nothing to install.
 if ('serviceWorker' in navigator && /github\.io$/.test(location.hostname)) navigator.serviceWorker.register('sw.js');
