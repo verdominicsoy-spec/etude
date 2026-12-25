@@ -1,5 +1,6 @@
 // What changed, newest first. The top entry is the version on the title screen.
 const LOG = [
+  ['1.7', 'Rubato', ['A new opponent, and the default. Rubato bends with the game, easing off when you struggle and pushing back when you lead. Steady, in Settings, keeps one strength throughout', 'The table is marbled paper now, drifting very slowly while you think', 'Folded, the two cards fill everything the board leaves, with bigger taken pieces', 'Fixed the move list starting at move 1 when you open the Duo mid-game']],
   ['1.6', 'A side each', ['Your opponent sits above the board and you sit below, each with the pieces they’ve taken, drawn bigger', 'With the Duo open the board is as tall as the screen, and the moves fill the column beside it']],
   ['1.5', 'Just the two of you', ['While you play, the card is only the two names and what each side has taken', 'On iPhone Duo the buttons hang under the clock, clear of it even when music is playing', 'Fixed the title card, whose paper could stop short of its buttons']],
   ['1.4', 'Premoves and a bigger board', ['The board fills the screen, folded or open. Names and taken pieces moved onto the card', 'Line up your next move while they think. It shows in clay stripes and plays by itself if it’s legal', 'Tap anywhere on the board to cancel it', 'A piece you pick up during their move stays in your hand']],

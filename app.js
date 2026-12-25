@@ -5,7 +5,7 @@ const clamp = (x, a, b) => Math.min(b, Math.max(a, x)), still = matchMedia('(pre
 
 /* ---------- what's kept ---------- */
 const KEY = 'etude1';
-let S = { elo: 0, best: 0, hist: [], games: [], cur: null, next: 0, opt: { mode: 'auto', sound: true, dots: true } };
+let S = { elo: 0, best: 0, hist: [], games: [], cur: null, next: 0, opt: { mode: 'auto', sound: true, dots: true, foe: 'rubato' } };
 try { const o = JSON.parse(localStorage.getItem(KEY)); if (o?.opt) S = { ...S, ...o, opt: { ...S.opt, ...o.opt } } } catch { }
 const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)) } catch { } };
 
@@ -15,6 +15,8 @@ const rank = e => RANKS.findLast(r => e >= r[1]), above = e => RANKS.find(r => r
 // How far through your rank you are
 const climb = e => { const a = rank(e)[1], b = above(e)?.[1] ?? 2400, lo = a || 300; return clamp((e - lo) / (b - lo), .02, .98) };
 const LOW = RUNGS[0].elo, HIGH = RUNGS.at(-1).elo;
+// Rubato bends as the game goes, so it's rated on how strongly it played on average. Steady keeps one strength and takes its rank's name.
+const called = g => g.bend === undefined ? rank(g.bot)[0] : 'Rubato', level = g => g.at?.length ? Math.round(g.at.reduce((a, b) => a + b) / g.at.length) : g.bot;
 // The opponent sits at your rating and leans the way your last few games went.
 const foe = () => { const f = S.hist.slice(-3).reduce((n, h) => n + h.s - .5, 0); return Math.round(clamp(S.elo + f * 50, LOW, HIGH)) };
 const K = () => S.hist.length < 6 ? 80 : S.hist.length < 15 ? 48 : 24; // finds you fast, then settles
@@ -27,7 +29,7 @@ function boot() {
 }
 function engine(q) {
   return new Promise(done => {
-    const id = ++qid; const here = () => setTimeout(() => { if (!ask.has(id)) return; const P = play(q.moves), t = q.elo === undefined ? think(P, Math.min(q.ms, 250)) : reply(P, Math.min(q.elo, 1700)); ask.delete(id); done({ move: t.move, score: P.side ? -t.score : t.score }) }, 60);
+    const id = ++qid; const here = () => setTimeout(() => { if (!ask.has(id)) return; const P = play(q.moves), t = q.elo === undefined ? think(P, Math.min(q.ms, 250)) : q.bend === undefined ? reply(P, Math.min(q.elo, 1700)) : rubato(P, Math.min(q.elo, 1400), q.bend); ask.delete(id); done({ bend: t.bend, at: t.at, move: t.move, score: P.side ? -t.score : t.score }) }, 60);
     done.again = here; ask.set(id, done); worker ? worker.postMessage({ ...q, id }) : here();
   });
 }
@@ -86,14 +88,14 @@ function go(t, ms = 700) { cancelAnimationFrame(walk); if (still.matches) return
 let screen = 'home', G = null, V = 0, pcs = [], sel = -1, drag = null, hint = 0, busy = false, evals = [], confirmFlag = false, pre = null;
 const use = p => `<svg viewBox="0 0 100 100" class="${p >> 3 ? 'b' : 'w'}" aria-hidden="true"><use href="#p${p & 7}"/></svg>`;
 const xy = s => { const f = s & 7, r = s >> 4; return G.me ? [7 - f, r] : [f, 7 - r] }, place = s => { const [x, y] = xy(s); return `translate(${x * 100}%,${y * 100}%)` };
-function load(g, v) { G = { ...g, moves: [...g.moves] }; name(); V = v ?? G.moves.length; sel = -1; pre = drag = null; hint = 0; evals = []; pcs = [] }
+function load(g, v) { G = { ...g, moves: [...g.moves], ...(g.at ? { at: [...g.at] } : {}) }; name(); V = v ?? G.moves.length; sel = -1; pre = drag = null; hint = 0; evals = []; pcs = [] }
 function name() { G.legal = null; const P = new Pos(); G.sans = G.moves.map(m => { const s = P.san(m); P.make(m); return s }); G.pos = P; G.open = opening(G.moves) }
 const live = () => screen === 'play' && !G.res;
 
 function start(me) {
-  quit(); const m = me ?? S.next; S.next = m ^ 1; S.cur = { id: Date.now(), date: Date.now(), me: m, bot: foe(), moves: [], free: false }; save(); load(S.cur); show('play'); tap(); turn();
+  quit(); const m = me ?? S.next; S.next = m ^ 1; S.cur = { id: Date.now(), date: Date.now(), me: m, bot: foe(), moves: [], free: false, ...(S.opt.foe === 'rubato' ? { bend: 0, at: [] } : {}) }; save(); load(S.cur); show('play'); tap(); turn();
 }
-const keep = () => { if (S.cur) { S.cur.moves = [...G.moves]; S.cur.free = G.free; save() } };
+const keep = () => { if (S.cur) { S.cur.moves = [...G.moves]; S.cur.free = G.free; if (G.at) { S.cur.bend = G.bend; S.cur.at = [...G.at] } save() } };
 async function turn() {
   if (!live()) return; const o = G.pos.over(); if (o) return finish(o);
   if (G.pos.side === G.me) {
@@ -105,8 +107,8 @@ async function turn() {
     busy = false; if (!pre) return panel(); pre = null; return move(m);
   }
   busy = true; panel(); const g = G, t0 = performance.now(), n = G.moves.length, b = n < 10 && Math.random() < (G.bot < 700 ? .5 : .95) && book(G.moves);
-  const m = b || (await engine({ moves: G.moves, elo: G.bot })).move; await new Promise(r => setTimeout(r, Math.max(0, 480 + Math.random() * 350 - (performance.now() - t0))));
-  if (G !== g || G.moves.length !== n || !live()) return; busy = false; move(m);
+  const a = b ? { move: b } : await engine({ moves: G.moves, elo: G.bot, bend: G.bend }), m = a.move; await new Promise(r => setTimeout(r, Math.max(0, 480 + Math.random() * 350 - (performance.now() - t0))));
+  if (G !== g || G.moves.length !== n || !live()) return; busy = false; if (a.at) { G.bend = a.bend; G.at.push(Math.round(a.at)) } move(m);
 }
 function move(m) {
   const got = G.pos.b[to(m)], follow = V === G.moves.length; G.legal = null; G.sans.push(G.pos.san(m)); G.moves.push(m); G.pos.make(m); if (follow) V = G.moves.length; hint = 0; confirmFlag = false; G.open = opening(G.moves); keep();
@@ -115,9 +117,9 @@ function move(m) {
   $('#say').textContent = (G.pos.side === G.me ? 'They play ' : 'You play ') + G.sans.at(-1); tap(got ? 1500 : 900, got ? .32 : .22); paint(); turn();
 }
 function finish(o) {
-  const s = o.w === 2 ? .5 : o.w === G.me ? 1 : 0, was = S.elo; G.res = { s, how: o.how }; G.was = was; busy = false; sel = -1; drag = null; if (pre) pre = null; paint();
+  const s = o.w === 2 ? .5 : o.w === G.me ? 1 : 0, was = S.elo; G.res = { s, how: o.how }; G.was = was; G.bot = level(G); busy = false; sel = -1; drag = null; if (pre) pre = null; paint();
   if (!G.free) { S.elo = Math.max(100, S.elo + gain(was, G.bot, s)); S.best = Math.max(S.best, S.elo); S.hist.push({ s, e: S.elo }) }
-  G.now = S.elo; S.games.unshift({ id: G.id, date: Date.now(), me: G.me, bot: G.bot, moves: G.moves, free: G.free, res: G.res, was, now: S.elo }); S.games.length = Math.min(S.games.length, 300); S.cur = null; save();
+  G.now = S.elo; S.games.unshift({ id: G.id, date: Date.now(), me: G.me, bot: G.bot, moves: G.moves, free: G.free, res: G.res, was, now: S.elo, ...(G.at ? { bend: 0 } : {}) }); S.games.length = Math.min(S.games.length, 300); S.cur = null; save();
   go(climb(was), 0); panel(); setTimeout(() => go(climb(S.elo), 1300), 500); if (s === 1) setTimeout(() => tap(500, .4), 200);
 }
 function back() { quit(); busy = false; pre = null; G.free = true; let n = G.pos.side === G.me ? 2 : 1; while (n-- && G.moves.length) G.moves.pop(); name(); V = G.moves.length; hint = 0; sel = -1; keep(); tap(); paint(); turn() }
@@ -136,12 +138,12 @@ function lay() {
   const clock = Math.max(L, R) >= 60 && H >= 500, side = W >= 560 && W >= H, P = 8, col = Math.max(L, R) - 4, pl = clock && L > R ? col : P + (clock ? 0 : L), pr = clock && R >= L ? col : P + (clock ? 0 : R);
   // Low enough to use the room, high enough to clear the home bar
   const foot = side ? 12 : Math.max((root.classList.contains('short') ? 0 : B) - 16, 10), eight = n => Math.max(160, Math.floor(n / 8) * 8), wide = W - pl - pr, tall = H - T - foot - P;
-  // Standing up, their card goes above the board and yours below. Yours is given room for the longest thing it says, so the board stays put when a game ends
-  const z = eight(side ? Math.min(tall, wide - 12 - (clock ? 190 : 262)) : Math.min(wide, tall - 20 - 48 - 150)), spare = tall - 20 - z, foeH = Math.min(96, Math.max(48, spare - 150)), room = Math.min(spare - foeH, clock ? 170 : 250);
+  // Standing up, their card goes above the board and yours below. Yours is given room for the longest thing it says, so the board stays put when a game ends, and between them they use all that's left
+  const z = eight(side ? Math.min(tall, wide - 12 - (clock ? 190 : 262)) : Math.min(wide, tall - 20 - 48 - 150)), spare = tall - 20 - z, foeH = Math.min(150, spare - Math.max(clock ? 156 : 150, spare * .58)), room = spare - foeH;
   const D = document.body.dataset, was = D.clock; D.lay = side ? 'side' : 'stack'; D.size = side || foeH >= 84 ? 'big' : 'small'; D.moves = side || clock || room >= 200 ? 'all' : 'none'; D.clock = clock ? L > R ? 'left' : 'right' : '';
-  for (const [k, v] of Object.entries({ z, room, foot, pl, pr, foe: foeH, in: clock ? col + 4 : 0 })) root.style.setProperty('--' + k, v + 'px');
+  for (const [k, v] of Object.entries({ z, room, foot, pl, pr, foe: foeH, in: clock ? col + 4 : 0, took: side ? clock ? 22 : 27 : Math.min(48, foeH - 62, clock ? 48 : room - 120) })) root.style.setProperty('--' + k, v + 'px');
   const b = $('#board'); if (b) { b.style.width = b.style.height = z + 'px'; snipOne(b) }
-  if (was !== D.clock && screen !== 'home') panel(); snip($('#body')); sheet(); // the safe area can arrive after the page does, so redraw the paper here too
+  if (was !== D.clock && screen !== 'home') panel(); follow(false); snip($('#body')); sheet(); // the safe area can arrive after the page does, so redraw the paper here too
 }
 function paint() {
   if (screen === 'home' || !$('#board')) return; const P = V === G.moves.length ? G.pos : play(G.moves.slice(0, V)), men = $('#men'), left = new Map(), old = [...pcs]; G.view = P;
@@ -162,7 +164,7 @@ function people(P) {
   const n = [0, 1].map(() => [0, 8, 2, 2, 2, 1, 1]); let sum = 0; P.b.forEach((p, s) => { if (p && !(s & 136)) { n[p >> 3][p & 7]--; sum += (p >> 3 ? -1 : 1) * [0, 1, 3, 3, 5, 9, 0][p & 7] } }); if (G.me) sum = -sum;
   // More than two of a kind shows as one and a number
   const took = c => { let h = ''; for (const k of [5, 4, 3, 2, 1]) { const m = n[c ^ 1][k]; for (let i = 0; i < (m > 2 ? 1 : m); i++) h += use((c ^ 1) << 3 | k).replace('class="', `class="${i ? '' : 'n '}`); if (m > 2) h += `<small>${m}</small>` } const d = c === G.me ? sum : -sum; return h || d > 0 ? `<span class="took">${h}${d > 0 ? `<i>+${d}</i>` : ''}</span>` : '' };
-  const mine = P.side === G.me, on = !G.res && !P.over(); $('#them').classList.toggle('on', on && !mine); $('#us').classList.toggle('on', on && mine); $('#them').ariaLabel = on && !mine ? 'Their move' : null; $('#us').ariaLabel = on && mine ? 'Your move' : null; $('#them').innerHTML = `<b>${rank(G.bot)[0]}</b><span class="elo">${G.bot}</span>${took(G.me ^ 1)}`; $('#us').innerHTML = `<b>You</b><span class="elo">${G.free && !G.res ? 'Not rated' : G.res ? G.was : S.elo}</span>${took(G.me)}`; sheet();
+  const mine = P.side === G.me, on = !G.res && !P.over(); $('#them').classList.toggle('on', on && !mine); $('#us').classList.toggle('on', on && mine); $('#them').ariaLabel = on && !mine ? 'Their move' : null; $('#us').ariaLabel = on && mine ? 'Your move' : null; $('#them').innerHTML = `<b>${called(G)}</b><span class="elo">${G.bot}</span>${took(G.me ^ 1)}`; $('#us').innerHTML = `<b>You</b><span class="elo">${G.free && !G.res ? 'Not rated' : G.res ? G.was : S.elo}</span>${took(G.me)}`; sheet();
 }
 
 /* ---------- touching the board ---------- */
@@ -206,10 +208,15 @@ function chart() {
   const h = S.hist.slice(-40).map(o => o.e); if (h.length < 2) return ''; const a = Math.min(...h) - 10, b = Math.max(...h) + 10, p = h.map((e, i) => [4 + i / (h.length - 1) * 292, 58 - (e - a) / (b - a) * 52]);
   return `<svg class="chart" viewBox="0 0 300 64" preserveAspectRatio="none" role="img" aria-label="Your rating over ${h.length} games, from ${h[0]} to ${h.at(-1)}"><line x1="0" x2="300" y1="63" y2="63"/><path vector-effect="non-scaling-stroke" d="M${p.join('L')}"/></svg>`;
 }
+// Keep the move you're on in view, and again when the list changes shape
+function follow(glide, sc) {
+  const m = $('.moves'), on = m?.querySelector('.on'); if (!m) return; (m.onscroll = () => m.classList.toggle('cut', m.scrollTop > 4))(); if (!on) return; if (sc != null) m.scrollLeft = sc;
+  m.scrollTo({ left: on.offsetLeft - m.offsetLeft - m.clientWidth / 2, top: on.offsetTop - m.offsetTop - 60, behavior: glide && !still.matches ? 'smooth' : 'instant' });
+}
 function panel() {
   const b = $('#body'), was = b.dataset.s, k = screen + (screen === 'play' && G.res ? 'end' : '') + (S.elo ? '' : '0'); let h;
   if (screen === 'home') {
-    if (!S.elo) h = `<h2>How well do you play?</h2><p class="sub">Just a starting point. It finds your level in a few games.</p><div class="acts">${btn('first" data-n="500', 'New', 'go')}${btn('first" data-n="900', 'Casual', 'go')}${btn('first" data-n="1400', 'Strong', 'go')}</div>`;
+    if (!S.elo) h = `<h2>How well do you play?</h2><p class="sub">Just a starting point. Your opponent, Rubato, bends to how you play.</p><div class="acts">${btn('first" data-n="500', 'New', 'go')}${btn('first" data-n="900', 'Casual', 'go')}${btn('first" data-n="1400', 'Strong', 'go')}</div>`;
     else { const u = above(S.elo), w = S.hist.filter(o => o.s === 1).length, d = S.hist.filter(o => o.s === .5).length, n = S.hist.length;
       h = `<div class="line"><div class="g"><p class="sub">${rank(S.elo)[0]}${n < 6 ? ', still placing you' : ''}</p><p class="big">${S.elo}</p></div>${rnd1('hang', 'frame', 'Collection', !S.games.length)}${rnd1('set', 'gear', 'Settings')}</div><p class="sub" style="margin-top:6px">${u ? `${u[1] - S.elo} to ${u[0]}` : 'The top rank'}${n ? `. ${w} won, ${d} drawn, ${n - w - d} lost` : ''}</p>${chart()}<div class="acts">${S.cur ? btn('resume', 'Carry on', 'go') : btn('new', 'Play', 'go')}</div>` }
     go(S.elo ? climb(S.elo) : .5);
@@ -229,7 +236,7 @@ function panel() {
   document.body.classList.toggle('done', screen === 'play' && !!G.res); document.body.classList.toggle('asking', screen === 'play' && confirmFlag); $('#bar').hidden = screen === 'home' && !S.elo;
   const sc = $('.moves')?.scrollLeft || 0; b.innerHTML = h; b.dataset.s = k; if (was !== k) { b.classList.remove('in'); b.offsetWidth; b.classList.add('in') } snip(b);
   $('#rail').replaceChildren(...screen !== 'home' && document.body.dataset.clock ? b.querySelectorAll('.round') : []);
-  const m = $('.moves'), on = m?.querySelector('.on'); if (m) (m.onscroll = () => m.classList.toggle('cut', m.scrollTop > 4))(); if (on) { m.scrollLeft = sc; const x = on.offsetLeft - m.offsetLeft - m.clientWidth / 2; m.scrollTo({ left: x, top: on.offsetTop - m.offsetTop - 60, behavior: still.matches ? 'auto' : 'smooth' }) }
+  follow(true, sc);
   sheet();
 }
 async function weigh() { // what the engine makes of the move on screen
@@ -261,7 +268,7 @@ function news() {
 let wipe = false;
 function settings() {
   const o = $('#over'), t = (k, a, b) => `<button class="row ${S.opt[k] ? 'on' : ''}" data-a="flip" data-n="${k}" role="switch" aria-checked="${S.opt[k]}"><span class="g">${a}<small>${b}</small></span><i class="sw"></i></button>`; o.hidden = false;
-  o.innerHTML = `<div style="max-width:560px"><div class="line"><h1>Settings</h1>${rnd1('close', 'home', 'Close')}</div><div class="rows"><div class="row"><span class="g">Paper</span><span class="seg">${[['auto', 'Auto'], ['light', 'Day'], ['dark', 'Night']].map(([k, n]) => `<button class="cut ${S.opt.mode === k ? 'on' : ''}" data-a="mode" data-n="${k}">${n}</button>`).join('')}</span></div>${t('dots', 'Show where a piece can go', 'Dots on the board')}${t('sound', 'Sound', 'A tap when a piece lands')}<button class="row" data-a="news"><span class="g">What’s new<small>Version ${LOG[0][0]}. ${LOG[0][1]}</small></span>${ico('right')}</button><button class="row" data-a="wipe"><span class="g" style="color:var(--stop)">${wipe ? 'Tap again to erase everything' : 'Start over'}<small>Your rating and the whole collection</small></span></button></div><p class="sub" style="margin-top:20px">The ranks borrow Claude’s model names. Your opponent is a small chess engine inside the app, not Claude, so it works offline. Its rating was set by playing it against Stockfish, so take your number as a good estimate, not an official one.</p></div>`; snip(o);
+  o.innerHTML = `<div style="max-width:560px"><div class="line"><h1>Settings</h1>${rnd1('close', 'home', 'Close')}</div><div class="rows"><div class="row"><span class="g">Paper</span><span class="seg">${[['auto', 'Auto'], ['light', 'Day'], ['dark', 'Night']].map(([k, n]) => `<button class="cut ${S.opt.mode === k ? 'on' : ''}" data-a="mode" data-n="${k}">${n}</button>`).join('')}</span></div><div class="row"><span class="g">Opponent<small>${S.opt.foe === 'rubato' ? 'Eases off when you struggle, pushes when you lead' : 'One strength from first move to last'}</small></span><span class="seg">${[['rubato', 'Rubato'], ['steady', 'Steady']].map(([k, n]) => `<button class="cut ${S.opt.foe === k ? 'on' : ''}" data-a="foe" data-n="${k}">${n}</button>`).join('')}</span></div>${t('dots', 'Show where a piece can go', 'Dots on the board')}${t('sound', 'Sound', 'A tap when a piece lands')}<button class="row" data-a="news"><span class="g">What’s new<small>Version ${LOG[0][0]}. ${LOG[0][1]}</small></span>${ico('right')}</button><button class="row" data-a="wipe"><span class="g" style="color:var(--stop)">${wipe ? 'Tap again to erase everything' : 'Start over'}<small>Your rating and the whole collection</small></span></button></div><p class="sub" style="margin-top:20px">The ranks borrow Claude’s model names. Your opponent is a small chess engine inside the app, not Claude, so it works offline. Its rating was set by playing it against Stockfish, so take your number as a good estimate, not an official one.</p></div>`; snip(o);
 }
 async function copy(t) { try { await navigator.clipboard.writeText(t); $('#body .sub').textContent = 'Copied. Paste it into any chess site' } catch { $('#body .sub').textContent = 'Couldn’t copy it here' } }
 const A = {
@@ -272,7 +279,7 @@ const A = {
   look() { const g = G; load(g, g.moves.length); show('look'); weigh() }, see(n) { const g = S.games.find(g => g.id === +n); $('#over').hidden = true; load(g, 0); show('look'); weigh() },
   pgn() { let t = ''; G.sans.forEach((s, i) => t += (i % 2 ? '' : i / 2 + 1 + '. ') + s + ' '); const r = G.res.s === .5 ? '1/2-1/2' : (G.res.s === 1) === !G.me ? '1-0' : '0-1', n = [`Étude ${G.bot}`, 'Me']; copy(`[White "${n[G.me ^ 1]}"]\n[Black "${n[G.me]}"]\n[Result "${r}"]\n\n${t}${r}`) },
   drop() { if (!confirmFlag) { confirmFlag = true; return panel() } S.games = S.games.filter(g => g.id !== G.id); save(); show('home'); S.games.length && hang() },
-  flip(k) { S.opt[k] = !S.opt[k]; save(); settings(); tap(); paint() }, mode(k) { S.opt.mode = k; save(); paper(); settings() },
+  flip(k) { S.opt[k] = !S.opt[k]; save(); settings(); tap(); paint() }, foe(k) { S.opt.foe = k; save(); tap(); settings() }, mode(k) { S.opt.mode = k; save(); paper(); settings() },
   wipe() { if (!wipe) { wipe = true; return settings() } S = { ...S, elo: 0, best: 0, hist: [], games: [], cur: null, next: 0 }; save(); $('#over').hidden = true; show('home') },
 };
 document.addEventListener('click', e => { const b = e.target.closest('[data-a]'); if (b && !b.disabled) A[b.dataset.a](b.dataset.n) });
