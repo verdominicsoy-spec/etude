@@ -72,8 +72,10 @@ const snipOne = e => { const w = e.offsetWidth, h = e.offsetHeight; if (w && h) 
 const trim = new ResizeObserver(L => L.forEach(o => snipOne(o.target)));
 const snip = root => root.querySelectorAll('.cut').forEach(e => { snipOne(e); trim.observe(e) });
 function sheet() {
-  const c = $('#card'), w = c.offsetWidth, h = c.offsetHeight; if (!w) return; const p = cut(w, h, Math.min(26, h * .3)); document.documentElement.style.setProperty('--ch', h + 'px');
-  $('#sheet').innerHTML = `<svg><path d="${p}"/></svg>`; $('#grain').style.clipPath = `path("${p}")`;
+  document.querySelectorAll('.paper').forEach(c => {
+    const w = c.offsetWidth, h = c.offsetHeight; if (!w) return; const p = cut(w, h, Math.min(26, h * .3)); if (c.id === 'card') document.documentElement.style.setProperty('--ch', h + 'px');
+    c.querySelector('.sheet').innerHTML = `<svg><path d="${p}"/></svg>`; c.querySelector('.grain').style.clipPath = `path("${p}")`;
+  });
 }
 // The clay line: how far to the next rank, or who's better when you look back
 let at = .5, walk;
@@ -131,12 +133,13 @@ function board() {
 // They start at 240, because music in the Dynamic Island pushes the clock down and a page can't tell when it's playing.
 function lay() {
   const root = document.documentElement, q = getComputedStyle($('#probe')), [T, R, B, L] = ['Top', 'Right', 'Bottom', 'Left'].map(k => parseFloat(q['padding' + k])), W = innerWidth, H = $('#app').offsetHeight;
-  const foot = Math.max((root.classList.contains('short') ? 0 : B) - 6, 12), clock = Math.max(L, R) >= 60 && H >= 500, P = 10, col = Math.max(L, R) - 4, pl = clock && L > R ? col : P + (clock ? 0 : L), pr = clock && R >= L ? col : P + (clock ? 0 : R);
-  const eight = n => Math.max(160, Math.floor(n / 8) * 8), side = W >= 560 && W >= H, wide = W - pl - pr, tall = H - T - foot - P;
-  // Beside a board standing up, the card needs room above it for the longest thing it says, so the board stays put when a game ends
-  const z = eight(side ? Math.min(tall, wide - 14 - (clock ? 190 : 262)) : Math.min(wide, tall - 10 - 214)), spare = tall - 10 - z, room = side ? tall : Math.min(spare, clock ? 222 : 260);
-  const D = document.body.dataset, was = D.clock; D.lay = side ? 'side' : !clock && spare > 300 ? 'under' : 'over'; D.moves = side || room >= 250 ? 'all' : 'none'; D.clock = clock ? L > R ? 'left' : 'right' : '';
-  for (const [k, v] of Object.entries({ z, room, foot, pl, pr, in: clock ? col + 4 : 0 })) root.style.setProperty('--' + k, v + 'px');
+  const clock = Math.max(L, R) >= 60 && H >= 500, side = W >= 560 && W >= H, P = 8, col = Math.max(L, R) - 4, pl = clock && L > R ? col : P + (clock ? 0 : L), pr = clock && R >= L ? col : P + (clock ? 0 : R);
+  // Low enough to use the room, high enough to clear the home bar
+  const foot = side ? 12 : Math.max((root.classList.contains('short') ? 0 : B) - 16, 10), eight = n => Math.max(160, Math.floor(n / 8) * 8), wide = W - pl - pr, tall = H - T - foot - P;
+  // Standing up, their card goes above the board and yours below. Yours is given room for the longest thing it says, so the board stays put when a game ends
+  const z = eight(side ? Math.min(tall, wide - 12 - (clock ? 190 : 262)) : Math.min(wide, tall - 20 - 48 - 150)), spare = tall - 20 - z, foeH = Math.min(96, Math.max(48, spare - 150)), room = Math.min(spare - foeH, clock ? 170 : 250);
+  const D = document.body.dataset, was = D.clock; D.lay = side ? 'side' : 'stack'; D.size = side || foeH >= 84 ? 'big' : 'small'; D.moves = side || clock || room >= 200 ? 'all' : 'none'; D.clock = clock ? L > R ? 'left' : 'right' : '';
+  for (const [k, v] of Object.entries({ z, room, foot, pl, pr, foe: foeH, in: clock ? col + 4 : 0 })) root.style.setProperty('--' + k, v + 'px');
   const b = $('#board'); if (b) { b.style.width = b.style.height = z + 'px'; snipOne(b) }
   if (was !== D.clock && screen !== 'home') panel(); snip($('#body')); sheet(); // the safe area can arrive after the page does, so redraw the paper here too
 }
@@ -220,12 +223,13 @@ function panel() {
   } else {
     // While you play the card is only the two of you. The board shows the rest: a clay dot for whose move it is, red for check, a ring for a hint
     const h2 = confirmFlag ? 'Give this one up?' : V !== G.moves.length ? 'Looking back' : '';
-    h = `${h2 ? `<h2>${h2}</h2>` : ''}<div class="acts">${confirmFlag ? btn('no', 'Play on', 'go') + btn('yes', 'Resign') : rnd1('shut', 'home', 'Home') + '<span></span>' + rnd1('hint', 'hint', G.free ? 'Hint' : 'Hint, makes the game unrated', hint === -1) + rnd1('undo', 'back', G.free ? 'Take back' : 'Take back, makes the game unrated', G.moves.length < 1 + G.me) + rnd1('flag', 'flag', 'Resign', G.moves.length < 2)}</div>`;
+    // Opened out there's a column to fill, so the opening and the moves go there
+    h = `${h2 ? `<h2>${h2}</h2>` : `<h2 class="roomy">${esc(G.open || (G.me ? 'You have black' : 'You have white'))}</h2>`}${confirmFlag ? '' : `<div class="roomy">${list()}</div>`}<div class="acts">${confirmFlag ? btn('no', 'Play on', 'go') + btn('yes', 'Resign') : rnd1('shut', 'home', 'Home') + '<span></span>' + rnd1('hint', 'hint', G.free ? 'Hint' : 'Hint, makes the game unrated', hint === -1) + rnd1('undo', 'back', G.free ? 'Take back' : 'Take back, makes the game unrated', G.moves.length < 1 + G.me) + rnd1('flag', 'flag', 'Resign', G.moves.length < 2)}</div>`;
   }
-  document.body.classList.toggle('done', screen === 'play' && !!G.res); $('#bar').hidden = screen === 'home' && !S.elo;
+  document.body.classList.toggle('done', screen === 'play' && !!G.res); document.body.classList.toggle('asking', screen === 'play' && confirmFlag); $('#bar').hidden = screen === 'home' && !S.elo;
   const sc = $('.moves')?.scrollLeft || 0; b.innerHTML = h; b.dataset.s = k; if (was !== k) { b.classList.remove('in'); b.offsetWidth; b.classList.add('in') } snip(b);
   $('#rail').replaceChildren(...screen !== 'home' && document.body.dataset.clock ? b.querySelectorAll('.round') : []);
-  const m = $('.moves'), on = m?.querySelector('.on'); if (on) { m.scrollLeft = sc; const x = on.offsetLeft - m.offsetLeft - m.clientWidth / 2; m.scrollTo({ left: x, top: on.offsetTop - m.offsetTop - 60, behavior: still.matches ? 'auto' : 'smooth' }) }
+  const m = $('.moves'), on = m?.querySelector('.on'); if (m) (m.onscroll = () => m.classList.toggle('cut', m.scrollTop > 4))(); if (on) { m.scrollLeft = sc; const x = on.offsetLeft - m.offsetLeft - m.clientWidth / 2; m.scrollTo({ left: x, top: on.offsetTop - m.offsetTop - 60, behavior: still.matches ? 'auto' : 'smooth' }) }
   sheet();
 }
 async function weigh() { // what the engine makes of the move on screen
@@ -277,7 +281,7 @@ function paper() { document.documentElement.dataset.mode = S.opt.mode; grain(); 
 matchMedia('(prefers-color-scheme:dark)').addEventListener('change', paper);
 function shape() { document.documentElement.classList.toggle('short', matchMedia('(display-mode:standalone),(display-mode:fullscreen)').matches && $('#probe').offsetHeight - $('#app').offsetHeight > 20); lay() }
 // Next frame, so changing the layout here can't set the same observer off again
-new ResizeObserver(() => requestAnimationFrame(sheet)).observe($('#card')); const fits = new ResizeObserver(() => requestAnimationFrame(shape)); fits.observe($('#app')); fits.observe($('#probe'), { box: 'border-box' }); addEventListener('scroll', () => scrollY && scrollTo(0, 0));
+const papers = new ResizeObserver(() => requestAnimationFrame(sheet)); document.querySelectorAll('.paper').forEach(e => papers.observe(e)); const fits = new ResizeObserver(() => requestAnimationFrame(shape)); fits.observe($('#app')); fits.observe($('#probe'), { box: 'border-box' }); addEventListener('resize', shape); addEventListener('scroll', () => scrollY && scrollTo(0, 0));
 boot(); paper(); show('home'); shape();
 // On its own site it's an app that works offline. Inside Claude there's nothing to install.
 if ('serviceWorker' in navigator && /github\.io$/.test(location.hostname)) navigator.serviceWorker.register('sw.js');
