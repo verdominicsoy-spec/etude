@@ -73,7 +73,7 @@ svg.i{width:22px;height:22px;display:block;flex:none;fill:none;stroke:currentCol
 /* moves */
 .look .acts{gap:6px}.look .round{width:48px;height:48px}
 .moves{display:flex;gap:2px;overflow-x:auto;scrollbar-width:none;margin:10px -18px 0;padding:0 18px 0 10px;font-size:16px;-webkit-mask:linear-gradient(90deg,transparent,#000 18px calc(100% - 18px),transparent);mask:linear-gradient(90deg,transparent,#000 18px calc(100% - 18px),transparent)}
-.moves::-webkit-scrollbar{display:none}.moves button{flex:none;min-width:44px;min-height:44px;padding:0 8px;text-align:left}.moves small{color:var(--dim);font-size:14px;margin-right:4px}.moves .on{color:var(--say);font-weight:600;text-decoration:underline;text-decoration-thickness:2px;text-underline-offset:5px}
+.moves::-webkit-scrollbar{display:none}.moves button{flex:none;min-width:44px;min-height:44px;padding:0 8px;text-align:left}.moves small{color:var(--dim);font-size:14px;margin-right:4px;display:inline-block;font-weight:400}.moves .on{color:var(--say);font-weight:600;text-decoration:underline;text-decoration-thickness:2px;text-underline-offset:5px}
 
 /* home: a poster */
 .home #card{z-index:1}
@@ -124,6 +124,9 @@ svg.i{width:22px;height:22px;display:block;flex:none;fill:none;stroke:currentCol
 [data-lay=side]:not([data-clock=""]):not(.home) #app>.paper{padding:12px 14px}
 /* The round buttons, under the clock and in line with it */
 #rail{position:fixed;z-index:2;top:240px;bottom:var(--foot);justify-content:space-between;right:calc(var(--in)/2 - 19px);display:flex;flex-direction:column;gap:10px}#rail:empty{display:none}#rail,#rail *{pointer-events:none}#rail .round,#rail .round *{pointer-events:auto}[data-clock=left] #rail{right:auto;left:calc(var(--in)/2 - 19px)}#rail .round{width:50px;height:50px;background:color-mix(in srgb,var(--ink) 11%,var(--ground))}
+/* the other pages keep Home in that same place, and it stays there while they scroll */
+:not([data-clock=""])>#over{padding-right:calc(var(--sr) + 6px)}:not([data-clock=""])>#over .round[data-a=close]{position:fixed;top:240px;right:calc(var(--in)/2 - 19px)}[data-clock=left]>#over{padding:calc(var(--st) + 14px) 18px calc(var(--sb) + 30px) calc(var(--sl) + 6px)}[data-clock=left]>#over .round[data-a=close]{right:auto;left:calc(var(--in)/2 - 19px)}
+.elo small{font-size:14px}[data-lay=side]:not([data-clock=""]) .who .elo:has(small){width:100%;margin-left:0}
 /* the home card starts below the clock, so it can use the whole width */
 .home[data-clock=right]:not([data-lay=side]) #app{padding-right:12px}.home[data-clock=left]:not([data-lay=side]) #app{padding-left:12px}
 /* Duo open, and other wide screens. The card sits bottom right, under your thumb */
