@@ -33,7 +33,7 @@ svg.i{width:22px;height:22px;display:block;flex:none;fill:none;stroke:currentCol
 #card{position:relative;padding:20px 18px 18px;isolation:isolate}
 #sheet{position:absolute;inset:0;z-index:-2;filter:drop-shadow(0 4px 12px rgba(0,0,0,.24))}#sheet svg{width:100%;height:100%;overflow:visible;display:block}#sheet path{fill:var(--card);stroke:color-mix(in srgb,var(--ink) 16%,transparent)}
 #grain{position:absolute;inset:0;z-index:-1;background:var(--grain) 0 0/85px;pointer-events:none}
-#bar{height:4px;border-radius:2px;margin-bottom:16px;background:color-mix(in srgb,var(--ink) 16%,transparent)}#bar i{display:block;width:0;height:100%;border-radius:2px;background:var(--clay)}.live #bar{display:none}.live.done #bar{display:block}
+#bar{height:4px;border-radius:2px;margin-bottom:16px;background:color-mix(in srgb,var(--ink) 16%,transparent)}#bar i{display:block;width:0;height:100%;border-radius:2px;background:var(--clay)}.live #bar{display:none!important}.live.done #bar{display:block!important}
 #card h2{font-size:24px;line-height:1.15;letter-spacing:-.01em}
 .sub{font-size:15px;color:var(--dim)}.up{color:var(--say)}
 .line{display:flex;align-items:center;gap:12px}.line>.g{flex:1}
@@ -83,7 +83,6 @@ svg.i{width:22px;height:22px;display:block;flex:none;fill:none;stroke:currentCol
 #ver{display:flex;align-items:center;gap:4px;min-height:44px;font-size:15px;color:var(--dim)}#ver svg{width:14px;height:14px}
 /* the picture starts below the words, however tall the card is */
 .home{--t:clamp(52px,16vmin,84px)}#poster svg.art{position:absolute;left:0;right:0;width:100%;top:calc(var(--st) + 96px + var(--t));height:calc(100% - var(--st) - 104px - var(--t) - var(--ch,200px));overflow:visible}
-.top{display:flex;align-items:baseline;gap:4px 12px;flex-wrap:wrap;justify-content:space-between}
 .end{display:flex;justify-content:space-between;align-items:flex-start;gap:12px}.end .big{font-size:40px}.end>:last-child{text-align:right;flex:none}
 .big{font-size:46px;line-height:1;letter-spacing:-.02em;font-variant-numeric:lining-nums tabular-nums}
 .chart{display:block;width:100%;height:64px;margin-top:10px;overflow:visible}.chart path{fill:none;stroke:var(--clay);stroke-width:2.5;stroke-linejoin:round;stroke-linecap:round}.chart line{stroke:var(--hair)}.chart circle{fill:var(--clay)}
@@ -101,21 +100,20 @@ svg.i{width:22px;height:22px;display:block;flex:none;fill:none;stroke:currentCol
 
 #body.in{animation:come .35s var(--ease)}@keyframes come{from{opacity:0;transform:translateY(10px)}}
 
-/* Playing. lay() in app.js measures, this only puts things where it says. The card is as tall while you play as when you win or look back, so the board never moves */
-.live #app,.look #app{gap:10px;padding:calc(var(--st) + 10px) var(--pr) var(--foot) var(--pl);grid-template:var(--room) var(--z)/minmax(0,1fr)}
-.live #wall,.look #wall{display:grid;place-items:center;grid-row:2}.live #card,.look #card{grid-row:1;display:flex;flex-direction:column;padding:14px 16px 12px}
-[data-lay=over][data-clock=right]:not(.home) #card{margin-right:calc(var(--in) - 6px)}[data-lay=over][data-clock=left]:not(.home) #card{margin-left:calc(var(--in) - 6px)}
-.live #body,.look #body{flex:1;min-height:0;display:flex;flex-direction:column}.live #body>.acts,.look #body>.acts{margin-top:auto;padding-top:4px}
-.live #bar,.look #bar{margin:2px 0 8px;flex:none}.live .moves,.look .moves{margin:0 -16px;flex:none}
-/* one line up there, so a long name gives way */
-[data-lay=over] .top{flex-wrap:nowrap}[data-lay=over] .top h2{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding-bottom:2px}[data-lay=over] .top p{white-space:nowrap;flex:none}
-[data-moves=none]:not(.home) :is(.go,.alt){min-height:46px}[data-moves=none] .end .big{font-size:32px}[data-moves=none]:not(.home) .round{width:46px;height:46px}
-.live[data-moves=none] .moves,.look:not([data-moves=all]) .moves{display:none}
-[data-lay=under].live #app,[data-lay=under].look #app{grid-template-rows:var(--z) var(--room)}[data-lay=under] #wall{grid-row:1!important}[data-lay=under] #card{grid-row:2!important}
-.live[data-lay=side] #app,.look[data-lay=side] #app{gap:14px;grid-template:minmax(0,1fr)/var(--z) minmax(0,1fr)}[data-lay=side] #card{max-height:var(--room)}.live[data-lay=side] #card,.look[data-lay=side] #card{grid-area:1/2}.live[data-lay=side] #wall,.look[data-lay=side] #wall{grid-area:1/1}
-.live[data-lay=side][data-clock=left] #app,.look[data-lay=side][data-clock=left] #app{grid-template-columns:minmax(0,1fr) var(--z)}.live[data-lay=side][data-clock=left] #card,.look[data-lay=side][data-clock=left] #card{grid-area:1/1}.live[data-lay=side][data-clock=left] #wall,.look[data-lay=side][data-clock=left] #wall{grid-area:1/2}
-/* with room to spare the moves wrap and scroll instead of sliding past */
-:is([data-lay=under],[data-lay=side]):is(.live,.look) .moves{flex:0 1 auto;flex-wrap:wrap;align-content:flex-start;overflow:hidden auto;margin:4px 0 0 -8px;padding:0;-webkit-mask:none;mask:none}
+/* Playing. lay() in app.js measures, this only puts things where it says. The board has a fixed place, and the card beside it grows and shrinks */
+.live #app,.look #app{gap:10px;align-content:center;padding:calc(var(--st) + 10px) var(--pr) var(--foot) var(--pl);grid-template:var(--room) var(--z)/minmax(0,1fr)}
+.live #wall,.look #wall{display:grid;place-items:center;grid-row:2}.live #card,.look #card{grid-row:1;align-self:end;max-height:100%;display:flex;flex-direction:column;padding:12px 16px}
+.live #body,.look #body{min-height:0;display:flex;flex-direction:column}.live #two,.look #two{margin:0}.live #body>:first-child,.look #body>:first-child{margin-top:8px}
+.live #bar,.look #bar{margin:8px 0 0;flex:none}.live .acts,.look .acts{margin-top:10px}.acts>span{flex:1}.acts:not(:has(button)){display:none}
+.look:not([data-moves=all]) .moves{display:none}
+[data-lay=under].live #app,[data-lay=under].look #app{grid-template-rows:var(--z) var(--room)}[data-lay=under]:not(.home) #wall{grid-row:1}[data-lay=under]:not(.home) #card{grid-row:2;align-self:start}
+.live[data-lay=side] #app,.look[data-lay=side] #app{gap:14px;grid-template:minmax(0,1fr)/var(--z) minmax(0,1fr)}[data-lay=side]:not(.home) #card{grid-area:1/2}[data-lay=side]:not(.home) #wall{grid-area:1/1}
+[data-lay=side][data-clock=left]:not(.home) #app{grid-template-columns:minmax(0,1fr) var(--z)}[data-lay=side][data-clock=left]:not(.home) #card{grid-area:1/1}[data-lay=side][data-clock=left]:not(.home) #wall{grid-area:1/2}
+/* the narrow card beside the clock column stacks what it would otherwise squeeze */
+[data-lay=side]:not([data-clock=""]):not(.home) :is(.end,.acts){flex-direction:column;align-items:stretch}[data-lay=side]:not([data-clock=""]):not(.home) .end>:last-child{text-align:left}[data-lay=side]:not([data-clock=""]):not(.home) .who{flex-wrap:wrap}[data-lay=side]:not([data-clock=""]):not(.home) .took{width:100%;margin:0}[data-lay=side]:not([data-clock=""]):not(.home) .acts>span{display:none}[data-lay=side]:not([data-clock=""]):not(.home) :is(.go,.alt){flex:none;width:100%}
+:is([data-lay=under],[data-lay=side]).look .moves{flex:0 1 auto;flex-wrap:wrap;align-content:flex-start;overflow:hidden auto;margin:4px 0 0 -8px;padding:0;-webkit-mask:none;mask:none}
+/* The round buttons, under the clock and in line with it */
+#rail{position:fixed;z-index:2;top:240px;right:calc(var(--in)/2 - 19px);display:flex;flex-direction:column;gap:10px}#rail:empty{display:none}[data-clock=left] #rail{right:auto;left:calc(var(--in)/2 - 19px)}#rail .round{width:50px;height:50px}
 /* the home card starts below the clock, so it can use the whole width */
 .home[data-clock=right]:not([data-lay=side]) #app{padding-right:12px}.home[data-clock=left]:not([data-lay=side]) #app{padding-left:12px}
 /* Duo open, and other wide screens. The card sits bottom right, under your thumb */

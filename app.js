@@ -67,10 +67,12 @@ function cut(w, h, c = Math.min(w, h) * .3) {
   const d = Math.min(h * .05, 3), p = [[d, 0], [w, d], [w - d, h], [0, h - d * .6]], r = [c, c * .7, c * 1.15, c * .8].map(x => Math.min(x, h / 2, w / 2));
   return p.map((q, i) => { const a = p[(i + 3) % 4], b = p[(i + 1) % 4], at = (o) => { const l = Math.hypot(o[0] - q[0], o[1] - q[1]); return [q[0] + (o[0] - q[0]) * r[i] / l, q[1] + (o[1] - q[1]) * r[i] / l].map(v => v.toFixed(1)) }; return `${i ? 'L' : 'M'}${at(a)}Q${q.map(v => v.toFixed(1))} ${at(b)}` }).join('') + 'Z';
 }
-const trim = new ResizeObserver(L => { for (const { target: e } of L) { const w = e.offsetWidth, h = e.offsetHeight; if (w && h) e.style.setProperty('--cut', `path("${cut(w, h, e.id === 'board' ? 9 : undefined)}")`) } });
-const snip = root => root.querySelectorAll('.cut').forEach(e => trim.observe(e));
+// Drawn the moment something is put on screen. The observer only catches what changes later, since Safari can skip telling us
+const snipOne = e => { const w = e.offsetWidth, h = e.offsetHeight; if (w && h) e.style.setProperty('--cut', `path("${cut(w, h, e.id === 'board' ? 9 : undefined)}")`) };
+const trim = new ResizeObserver(L => L.forEach(o => snipOne(o.target)));
+const snip = root => root.querySelectorAll('.cut').forEach(e => { snipOne(e); trim.observe(e) });
 function sheet() {
-  const c = $('#card'), w = c.offsetWidth, h = c.offsetHeight, p = cut(w, h, 26); document.documentElement.style.setProperty('--ch', h + 'px');
+  const c = $('#card'), w = c.offsetWidth, h = c.offsetHeight; if (!w) return; const p = cut(w, h, Math.min(26, h * .3)); document.documentElement.style.setProperty('--ch', h + 'px');
   $('#sheet').innerHTML = `<svg><path d="${p}"/></svg>`; $('#grain').style.clipPath = `path("${p}")`;
 }
 // The clay line: how far to the next rank, or who's better when you look back
@@ -122,20 +124,21 @@ async function help() { if (!live() || busy || G.pos.side !== G.me) return; V = 
 /* ---------- drawing the board ---------- */
 function board() {
   $('#wall').innerHTML = `<div id="board" role="img"><div id="face">${Array.from({ length: 64 }, (_, i) => (i + (i >> 3)) % 2 ? '' : `<i style="left:${i % 8 * 12.5}%;top:${(i >> 3) * 12.5}%"></i>`).join('')}${Array.from({ length: 8 }, (_, i) => `<span style="right:4px;top:calc(${i * 12.5}% + 4px)">${G.me ? i + 1 : 8 - i}</span><span style="left:calc(${i * 12.5}% + 3px);top:calc(87.5% + 2px)">${FILES[G.me ? 7 - i : i]}</span>`).join('')}</div><div id="marks"></div><div id="men"></div></div>`;
-  pcs = []; const b = $('#board'); trim.observe(b); lay();
+  pcs = []; const b = $('#board'); trim.observe(b); lay(); snipOne(b);
   b.addEventListener('pointerdown', down); b.addEventListener('pointermove', shift); b.addEventListener('pointerup', lift); b.addEventListener('pointercancel', () => { drag = null; paint() }); paint();
 }
-// Who gets which part of the screen. The board takes all it can and the card gets the rest.
-// iPhone Duo's clock column is only busy for the top 240, so nothing but the card has to stay out of it, and only up there.
+// Who gets which part of the screen. iPhone Duo keeps its clock and battery in a column down one side, with the buttons hung under them.
+// They start at 240, because music in the Dynamic Island pushes the clock down and a page can't tell when it's playing.
 function lay() {
   const root = document.documentElement, q = getComputedStyle($('#probe')), [T, R, B, L] = ['Top', 'Right', 'Bottom', 'Left'].map(k => parseFloat(q['padding' + k])), W = innerWidth, H = $('#app').offsetHeight;
-  const foot = Math.max((root.classList.contains('short') ? 0 : B) - 6, 12), clock = Math.max(L, R) >= 60 && H >= 500 && 240, P = 10, eight = n => Math.max(160, Math.floor(n / 8) * 8);
-  let z, how, room; const side = W >= 560 && W >= H, wide = W - 2 * P - (clock ? 0 : L + R), tall = H - T - foot - P;
-  if (side) { how = 'side'; z = eight(Math.min(tall, wide - 14 - 262)); room = clock ? H - clock - foot : tall }
-  else { z = eight(Math.min(wide, tall - 10 - 200, clock ? H - clock - foot : 1e4)); room = tall - 10 - z; how = !clock && room > 300 ? 'under' : 'over' }
-  const D = document.body.dataset; D.lay = how; D.moves = side || room >= 244 ? 'all' : room >= 208 ? 'play' : 'none'; D.clock = clock ? L > R ? 'left' : 'right' : '';
-  for (const [k, v] of Object.entries({ z, room, foot, in: clock ? Math.max(L, R) : 0, pl: P + (clock ? 0 : L), pr: P + (clock ? 0 : R) })) root.style.setProperty('--' + k, v + 'px');
-  const b = $('#board'); if (b) b.style.width = b.style.height = z + 'px';
+  const foot = Math.max((root.classList.contains('short') ? 0 : B) - 6, 12), clock = Math.max(L, R) >= 60 && H >= 500, P = 10, col = Math.max(L, R) - 4, pl = clock && L > R ? col : P + (clock ? 0 : L), pr = clock && R >= L ? col : P + (clock ? 0 : R);
+  const eight = n => Math.max(160, Math.floor(n / 8) * 8), side = W >= 560 && W >= H, wide = W - pl - pr, tall = H - T - foot - P;
+  // Beside a board standing up, the card needs room above it for the longest thing it says, so the board stays put when a game ends
+  const z = eight(side ? Math.min(tall, wide - 14 - (clock ? 190 : 262)) : Math.min(wide, tall - 10 - 214)), spare = tall - 10 - z, room = side ? tall : Math.min(spare, clock ? 222 : 260);
+  const D = document.body.dataset, was = D.clock; D.lay = side ? 'side' : !clock && spare > 300 ? 'under' : 'over'; D.moves = side || room >= 250 ? 'all' : 'none'; D.clock = clock ? L > R ? 'left' : 'right' : '';
+  for (const [k, v] of Object.entries({ z, room, foot, pl, pr, in: clock ? col + 4 : 0 })) root.style.setProperty('--' + k, v + 'px');
+  const b = $('#board'); if (b) { b.style.width = b.style.height = z + 'px'; snipOne(b) }
+  if (was !== D.clock && screen !== 'home') panel(); snip($('#body')); sheet(); // the safe area can arrive after the page does, so redraw the paper here too
 }
 function paint() {
   if (screen === 'home' || !$('#board')) return; const P = V === G.moves.length ? G.pos : play(G.moves.slice(0, V)), men = $('#men'), left = new Map(), old = [...pcs]; G.view = P;
@@ -156,7 +159,7 @@ function people(P) {
   const n = [0, 1].map(() => [0, 8, 2, 2, 2, 1, 1]); let sum = 0; P.b.forEach((p, s) => { if (p && !(s & 136)) { n[p >> 3][p & 7]--; sum += (p >> 3 ? -1 : 1) * [0, 1, 3, 3, 5, 9, 0][p & 7] } }); if (G.me) sum = -sum;
   // More than two of a kind shows as one and a number
   const took = c => { let h = ''; for (const k of [5, 4, 3, 2, 1]) { const m = n[c ^ 1][k]; for (let i = 0; i < (m > 2 ? 1 : m); i++) h += use((c ^ 1) << 3 | k).replace('class="', `class="${i ? '' : 'n '}`); if (m > 2) h += `<small>${m}</small>` } const d = c === G.me ? sum : -sum; return `<span class="took">${h}${d > 0 ? `<i>+${d}</i>` : ''}</span>` };
-  const mine = P.side === G.me, on = !G.res && !P.over(); $('#them').classList.toggle('on', on && !mine); $('#us').classList.toggle('on', on && mine); $('#them').ariaLabel = on && !mine ? 'Their move' : null; $('#us').ariaLabel = on && mine ? 'Your move' : null; $('#them').innerHTML = `<b>${rank(G.bot)[0]}</b><span class="elo">${G.bot}</span>${took(G.me ^ 1)}`; $('#us').innerHTML = `<b>You</b><span class="elo">${G.res ? G.was : S.elo}</span>${took(G.me)}`;
+  const mine = P.side === G.me, on = !G.res && !P.over(); $('#them').classList.toggle('on', on && !mine); $('#us').classList.toggle('on', on && mine); $('#them').ariaLabel = on && !mine ? 'Their move' : null; $('#us').ariaLabel = on && mine ? 'Your move' : null; $('#them').innerHTML = `<b>${rank(G.bot)[0]}</b><span class="elo">${G.bot}</span>${took(G.me ^ 1)}`; $('#us').innerHTML = `<b>You</b><span class="elo">${G.free && !G.res ? 'Not rated' : G.res ? G.was : S.elo}</span>${took(G.me)}`; sheet();
 }
 
 /* ---------- touching the board ---------- */
@@ -210,19 +213,20 @@ function panel() {
   } else if (screen === 'look') {
     const v = evals[V], P = G.view || G.pos, o = P.over(); let t = 'Looking', c = v?.score; if (c !== undefined) { const m = G.me ? -c : c, who = m > 0 ? 'You’re' : 'They’re'; t = Math.abs(c) > 29000 ? `${m > 0 ? 'You mate' : 'They mate'} in ${Math.ceil((30000 - Math.abs(c)) / 2)}` : Math.abs(m) < 40 ? 'Even' : `${who} ${Math.abs(m) > 500 ? 'winning' : Math.abs(m) > 150 ? 'better' : 'a touch better'}`; go(clamp(1 / (1 + 10 ** (-m / 400)), .03, .97)) }
     if (o) { t = how(G.res); go(G.res.s === 1 ? .97 : G.res.s ? .5 : .03) }
-    h = `<h2>${t}</h2><p class="sub">${o ? esc(G.open || 'Untitled') : v?.move ? `Best here is ${P.san(v.move)}${G.sans[V] ? G.sans[V] === P.san(v.move) ? ', and it was played' : `, ${P.side === G.me ? 'you' : 'they'} played ${G.sans[V]}` : ''}` : '&nbsp;'}</p>${list()}<div class="acts">${rnd1('shut', 'home', 'Close')}${rnd1('step" data-n="-1', 'left', 'Back a move', !V)}${rnd1('step" data-n="1', 'right', 'On a move', V >= G.moves.length)}<span style="flex:1"></span>${rnd1('pgn', 'copy', 'Copy the game')}${rnd1('drop', 'bin', confirmFlag ? 'Tap again to delete' : 'Delete')}</div>${confirmFlag ? '<p class="sub up" style="margin-top:10px">Tap the bin again to take this one down.</p>' : ''}`;
+    h = `<h2>${t}</h2><p class="sub ${confirmFlag ? 'up' : ''}">${confirmFlag ? 'Tap the bin again to take this one down' : o ? esc(G.open || 'Untitled') : v?.move ? `Best here is ${P.san(v.move)}${G.sans[V] ? G.sans[V] === P.san(v.move) ? ', and it was played' : `, ${P.side === G.me ? 'you' : 'they'} played ${G.sans[V]}` : ''}` : '&nbsp;'}</p>${list()}<div class="acts">${rnd1('shut', 'home', 'Close')}${rnd1('step" data-n="-1', 'left', 'Back a move', !V)}${rnd1('step" data-n="1', 'right', 'On a move', V >= G.moves.length)}<span></span>${rnd1('pgn', 'copy', 'Copy the game')}${rnd1('drop', 'bin', confirmFlag ? 'Tap again to delete' : 'Delete')}</div>`;
   } else if (G.res) {
     const d = G.now - G.was, up = rank(G.now)[1] > rank(G.was)[1];
     h = `<div class="end"><div><h2>${up ? `You’re ${rank(G.now)[0]} now` : how(G.res)}</h2><p class="sub">${esc(G.open || 'Untitled')}, ${many(Math.ceil(G.moves.length / 2), 'move')}</p></div><div><p class="big">${G.now}</p><p class="sub ${d > 0 && !G.free ? 'up' : ''}">${G.free ? 'Not rated' : d > 0 ? 'Up ' + d : d < 0 ? 'Down ' + -d : 'No change'}</p></div></div><div class="acts">${rnd1('shut', 'home', 'Home')}${btn('look', 'Look back')}${btn('new', 'Again', 'go')}</div>`;
   } else {
-    const chk = G.pos.check(), mine = G.pos.side === G.me, away = V !== G.moves.length;
-    const note = [away ? 'Tap the board to return' : hint > 0 ? `Try ${G.pos.san(hint)}` : hint === -1 ? 'Looking' : chk && mine ? 'Check' : '', G.free && !away ? 'Not rated' : ''].filter(Boolean).join('. ');
-    // Whose move it is shows as the clay dot by their name, so the card names the opening instead
-    h = `<div class="top"><h2>${confirmFlag ? 'Give this one up?' : away ? 'Looking back' : esc(G.open || (G.me ? 'You have black' : 'You have white'))}</h2>${note ? `<p class="sub">${note}</p>` : ''}</div>${confirmFlag ? '' : list()}<div class="acts">${confirmFlag ? btn('no', 'Play on', 'go') + btn('yes', 'Resign') : rnd1('shut', 'home', 'Home') + '<span style="flex:1"></span>' + rnd1('hint', 'hint', G.free ? 'Hint' : 'Hint, makes the game unrated', hint === -1) + rnd1('undo', 'back', G.free ? 'Take back' : 'Take back, makes the game unrated', G.moves.length < 1 + G.me) + rnd1('flag', 'flag', 'Resign', G.moves.length < 2)}</div>`;
+    // While you play the card is only the two of you. The board shows the rest: a clay dot for whose move it is, red for check, a ring for a hint
+    const h2 = confirmFlag ? 'Give this one up?' : V !== G.moves.length ? 'Looking back' : '';
+    h = `${h2 ? `<h2>${h2}</h2>` : ''}<div class="acts">${confirmFlag ? btn('no', 'Play on', 'go') + btn('yes', 'Resign') : rnd1('shut', 'home', 'Home') + '<span></span>' + rnd1('hint', 'hint', G.free ? 'Hint' : 'Hint, makes the game unrated', hint === -1) + rnd1('undo', 'back', G.free ? 'Take back' : 'Take back, makes the game unrated', G.moves.length < 1 + G.me) + rnd1('flag', 'flag', 'Resign', G.moves.length < 2)}</div>`;
   }
   document.body.classList.toggle('done', screen === 'play' && !!G.res); $('#bar').hidden = screen === 'home' && !S.elo;
   const sc = $('.moves')?.scrollLeft || 0; b.innerHTML = h; b.dataset.s = k; if (was !== k) { b.classList.remove('in'); b.offsetWidth; b.classList.add('in') } snip(b);
+  $('#rail').replaceChildren(...screen !== 'home' && document.body.dataset.clock ? b.querySelectorAll('.round') : []);
   const m = $('.moves'), on = m?.querySelector('.on'); if (on) { m.scrollLeft = sc; const x = on.offsetLeft - m.offsetLeft - m.clientWidth / 2; m.scrollTo({ left: x, top: on.offsetTop - m.offsetTop - 60, behavior: still.matches ? 'auto' : 'smooth' }) }
+  sheet();
 }
 async function weigh() { // what the engine makes of the move on screen
   paint(); panel(); const g = G, v = V; if (evals[v] || play(G.moves.slice(0, v)).over()) return; quit(); await new Promise(r => setTimeout(r, 160)); if (G !== g || V !== v || screen !== 'look') return;
