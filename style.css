@@ -54,9 +54,12 @@ svg.i{width:22px;height:22px;display:block;flex:none;fill:none;stroke:currentCol
 /* whose move it is */
 .who::before{content:"";width:0;height:12px;margin-right:-10px;border-radius:50% 44% 52% 46%;background:var(--clay);transform:scale(0);transition:transform .3s var(--spring),width .3s var(--ease),margin .3s var(--ease)}.who.on::before{width:12px;margin-right:0;transform:none}.who .elo{color:var(--dim);font-size:15px;font-variant-numeric:lining-nums tabular-nums}
 .who .took{margin-left:auto;display:flex;align-items:center;font-size:14px;color:var(--dim)}.took svg{width:19px;height:19px;margin-left:-9px}.took svg.n{margin-left:0}.took small{font-size:13px}.took i{font-style:normal;margin-left:6px}
-#board{position:relative;touch-action:none;filter:drop-shadow(0 3px 8px rgba(0,0,0,.2));transition:opacity .3s}
-#face{position:absolute;inset:0;clip-path:var(--cut,none);/* thin enough for the marbling to show through */--s:light-dark(#B7A383B8,#35322CB0);--l:light-dark(#F0E9DBB8,#716B5EB0);background:repeating-conic-gradient(var(--s) 0 25%,var(--l) 0 50%) 0 0/25% 25%}
+#board{position:relative;touch-action:none;border-radius:9px;box-shadow:0 8px 24px rgba(0,0,0,.26),0 1px 3px rgba(0,0,0,.2);transition:opacity .3s}
+#face{position:absolute;inset:0;clip-path:var(--cut,none);/* two panes of frosted glass. The frosting is drawn in wash.js, which softens and bends the paper wherever the board is */
+--s:light-dark(#8F774F80,#0E0D0C78);--l:light-dark(#FFFDF894,#F0E8D836);background:linear-gradient(155deg,light-dark(#fff6,#fff2) 0,#fff0 34% 72%,light-dark(#fff3,#fff1)),repeating-conic-gradient(var(--s) 0 25%,var(--l) 0 50%) 0 0/25% 25%}
 #face::after{content:"";position:absolute;inset:0;background:var(--grain) 0 0/85px}
+/* light catching the cut edge */
+#rim{position:absolute;inset:0;width:100%;height:100%;overflow:visible;pointer-events:none}#rim path{fill:none;stroke:url(#edge);stroke-width:1.4}#edge{color:light-dark(#fff,#FFF6E6)}
 #marks{position:absolute;inset:0;clip-path:var(--cut,none)}#board span{position:absolute;font-size:9.5px;line-height:1;opacity:.62;pointer-events:none}
 .at{position:absolute;left:0;top:0;width:12.5%;height:12.5%;pointer-events:none}
 .pc{transition:transform .26s var(--ease),opacity .2s;filter:drop-shadow(0 1.5px 1px rgba(0,0,0,.28))}.pc svg{width:100%;height:100%;display:block;transform:rotate(var(--r)) scale(.94);transition:transform .2s var(--spring)}

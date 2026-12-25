@@ -70,7 +70,7 @@ function cut(w, h, c = Math.min(w, h) * .3) {
   return p.map((q, i) => { const a = p[(i + 3) % 4], b = p[(i + 1) % 4], at = (o) => { const l = Math.hypot(o[0] - q[0], o[1] - q[1]); return [q[0] + (o[0] - q[0]) * r[i] / l, q[1] + (o[1] - q[1]) * r[i] / l].map(v => v.toFixed(1)) }; return `${i ? 'L' : 'M'}${at(a)}Q${q.map(v => v.toFixed(1))} ${at(b)}` }).join('') + 'Z';
 }
 // Drawn the moment something is put on screen. The observer only catches what changes later, since Safari can skip telling us
-const snipOne = e => { const w = e.offsetWidth, h = e.offsetHeight; if (w && h) e.style.setProperty('--cut', `path("${cut(w, h, e.id === 'board' ? 9 : undefined)}")`) };
+const snipOne = e => { const w = e.offsetWidth, h = e.offsetHeight, b = e.id === 'board'; if (!w || !h) return; const p = cut(w, h, b ? 9 : undefined); e.style.setProperty('--cut', `path("${p}")`); if (b) e.querySelector('#rim path')?.setAttribute('d', p) };
 const trim = new ResizeObserver(L => L.forEach(o => snipOne(o.target)));
 const snip = root => root.querySelectorAll('.cut').forEach(e => { snipOne(e); trim.observe(e) });
 function sheet() {
@@ -127,7 +127,7 @@ async function help() { if (!live() || busy || G.pos.side !== G.me) return; V = 
 
 /* ---------- drawing the board ---------- */
 function board() {
-  $('#wall').innerHTML = `<div id="board" role="img"><div id="face">${Array.from({ length: 8 }, (_, i) => `<span style="right:4px;top:calc(${i * 12.5}% + 4px)">${G.me ? i + 1 : 8 - i}</span><span style="left:calc(${i * 12.5}% + 3px);top:calc(87.5% + 2px)">${FILES[G.me ? 7 - i : i]}</span>`).join('')}</div><div id="marks"></div><div id="men"></div></div>`;
+  $('#wall').innerHTML = `<div id="board" role="img"><div id="face">${Array.from({ length: 8 }, (_, i) => `<span style="right:4px;top:calc(${i * 12.5}% + 4px)">${G.me ? i + 1 : 8 - i}</span><span style="left:calc(${i * 12.5}% + 3px);top:calc(87.5% + 2px)">${FILES[G.me ? 7 - i : i]}</span>`).join('')}</div><svg id="rim" aria-hidden="true"><defs><linearGradient id="edge" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="currentColor" stop-opacity=".75"/><stop offset=".35" stop-color="currentColor" stop-opacity=".12"/><stop offset=".7" stop-color="currentColor" stop-opacity=".08"/><stop offset="1" stop-color="currentColor" stop-opacity=".5"/></linearGradient></defs><path/></svg><div id="marks"></div><div id="men"></div></div>`;
   pcs = []; const b = $('#board'); trim.observe(b); lay(); snipOne(b);
   b.addEventListener('pointerdown', down); b.addEventListener('pointermove', shift); b.addEventListener('pointerup', lift); b.addEventListener('pointercancel', () => { drag = null; paint() }); paint();
 }
