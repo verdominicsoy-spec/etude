@@ -127,7 +127,7 @@ async function help() { if (!live() || busy || G.pos.side !== G.me) return; V = 
 
 /* ---------- drawing the board ---------- */
 function board() {
-  $('#wall').innerHTML = `<div id="board" role="img"><div id="face">${Array.from({ length: 64 }, (_, i) => (i + (i >> 3)) % 2 ? '' : `<i style="left:${i % 8 * 12.5}%;top:${(i >> 3) * 12.5}%"></i>`).join('')}${Array.from({ length: 8 }, (_, i) => `<span style="right:4px;top:calc(${i * 12.5}% + 4px)">${G.me ? i + 1 : 8 - i}</span><span style="left:calc(${i * 12.5}% + 3px);top:calc(87.5% + 2px)">${FILES[G.me ? 7 - i : i]}</span>`).join('')}</div><div id="marks"></div><div id="men"></div></div>`;
+  $('#wall').innerHTML = `<div id="board" role="img"><div id="face">${Array.from({ length: 8 }, (_, i) => `<span style="right:4px;top:calc(${i * 12.5}% + 4px)">${G.me ? i + 1 : 8 - i}</span><span style="left:calc(${i * 12.5}% + 3px);top:calc(87.5% + 2px)">${FILES[G.me ? 7 - i : i]}</span>`).join('')}</div><div id="marks"></div><div id="men"></div></div>`;
   pcs = []; const b = $('#board'); trim.observe(b); lay(); snipOne(b);
   b.addEventListener('pointerdown', down); b.addEventListener('pointermove', shift); b.addEventListener('pointerup', lift); b.addEventListener('pointercancel', () => { drag = null; paint() }); paint();
 }

@@ -20,7 +20,7 @@ void main(){
   float side=.55+.45*dot(g/m,normalize(vec2(.5,-.85)));
   col*=1.-deep*side*(exp(-above/2.5)*.5+exp(-above/11.))*edge;
   col+=(hi-lo)*.55*exp(-below/1.1)*(1.-side)*edge;
-  col=mix(col,clay,(1.-smoothstep(.5,1.6,below))*(i==4.?.35+deep*.5:0.));
+  col=mix(col,clay,(1.-smoothstep(.8,2.2,below))*(i==4.?.5+deep*.6:0.));
   o=vec4(col,1);
 }`;
   let gl, at, wait, frame, t = Math.random() * 900, last = 0;
@@ -36,13 +36,13 @@ void main(){
     if (!gl || gl.isContextLost()) return; const d = Math.min(devicePixelRatio || 1, 1.5), w = Math.round(box.clientWidth * d), h = Math.round(box.clientHeight * d); if (!w || !h) return;
     if (c.width !== w || c.height !== h) { c.width = w; c.height = h; gl.viewport(0, 0, w, h) }
     const m = document.documentElement.dataset.mode, dark = m === 'dark' || m !== 'light' && night.matches;
-    gl.uniform1f(at.t, t); gl.uniform1f(at.dpr, d); gl.uniform1f(at.deep, dark ? .5 : .085);
-    gl.uniform3fv(at.lo, rgb(dark ? '0F0F0E' : 'E6E1D5')); gl.uniform3fv(at.hi, rgb(dark ? '242220' : 'F5F3EC')); gl.uniform3fv(at.clay, rgb('D97757')); gl.drawArrays(gl.TRIANGLES, 0, 3); c.style.opacity = 1;
+    gl.uniform1f(at.t, t); gl.uniform1f(at.dpr, d); gl.uniform1f(at.deep, dark ? .6 : .17);
+    gl.uniform3fv(at.lo, rgb(dark ? '0C0C0B' : 'DCD3C1')); gl.uniform3fv(at.hi, rgb(dark ? '3D3931' : 'F9F6EF')); gl.uniform3fv(at.clay, rgb('D97757')); gl.drawArrays(gl.TRIANGLES, 0, 3); c.style.opacity = 1;
   }
   const seen = () => !document.hidden && document.querySelector('#over').hidden;
   // Too slow to draw? Then it's a still picture
   let looks = 0, slow = false; const time = () => { const a = performance.now(); draw(); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(4)); if (++looks > 2 && performance.now() - a > 25) slow = true };
-  function step(now) { frame = 0; if (!seen()) { last = 0; return } t += Math.min(now - (last || now), 100) / 1000 * .05; last = now; looks < 6 ? time() : draw(); if (!calm.matches && !slow) wait = setTimeout(() => frame = requestAnimationFrame(step), 45) }
+  function step(now) { frame = 0; if (!seen()) { last = 0; return } t += Math.min(now - (last || now), 100) / 1000 * .07; last = now; looks < 6 ? time() : draw(); if (!calm.matches && !slow) wait = setTimeout(() => frame = requestAnimationFrame(step), 45) }
   const wake = () => { clearTimeout(wait); cancelAnimationFrame(frame); if (gl) frame = requestAnimationFrame(step) };
   c.addEventListener('webglcontextlost', e => { e.preventDefault(); c.style.opacity = 0 }); c.addEventListener('webglcontextrestored', () => { make(); wake() });
   document.addEventListener('visibilitychange', wake); calm.addEventListener('change', wake); night.addEventListener('change', wake); addEventListener('resize', () => { draw(); wake() });

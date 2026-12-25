@@ -32,7 +32,7 @@ svg.i{width:22px;height:22px;display:block;flex:none;fill:none;stroke:currentCol
 
 /* the card, one more sheet of cut paper */
 #card{position:relative;padding:20px 18px 18px;isolation:isolate}
-.sheet{position:absolute;inset:0;z-index:-2;filter:drop-shadow(0 4px 12px rgba(0,0,0,.24))}.sheet svg{width:100%;height:100%;overflow:visible;display:block}.sheet path{fill:var(--card);stroke:color-mix(in srgb,var(--ink) 16%,transparent)}
+.sheet{position:absolute;inset:0;z-index:-2;filter:drop-shadow(0 4px 12px rgba(0,0,0,.24))}.sheet svg{width:100%;height:100%;overflow:visible;display:block}.sheet path{fill:color-mix(in srgb,var(--card) 84%,transparent);stroke:color-mix(in srgb,var(--ink) 16%,transparent)}
 .grain{position:absolute;inset:0;z-index:-1;background:var(--grain) 0 0/85px;pointer-events:none}
 #bar{height:4px;border-radius:2px;margin-bottom:16px;background:color-mix(in srgb,var(--ink) 16%,transparent)}#bar i{display:block;width:0;height:100%;border-radius:2px;background:var(--clay)}.live #bar{display:none!important}.live.done #bar{display:block!important}
 #card h2{font-size:24px;line-height:1.15;letter-spacing:-.01em}
@@ -55,8 +55,8 @@ svg.i{width:22px;height:22px;display:block;flex:none;fill:none;stroke:currentCol
 .who::before{content:"";width:0;height:12px;margin-right:-10px;border-radius:50% 44% 52% 46%;background:var(--clay);transform:scale(0);transition:transform .3s var(--spring),width .3s var(--ease),margin .3s var(--ease)}.who.on::before{width:12px;margin-right:0;transform:none}.who .elo{color:var(--dim);font-size:15px;font-variant-numeric:lining-nums tabular-nums}
 .who .took{margin-left:auto;display:flex;align-items:center;font-size:14px;color:var(--dim)}.took svg{width:19px;height:19px;margin-left:-9px}.took svg.n{margin-left:0}.took small{font-size:13px}.took i{font-style:normal;margin-left:6px}
 #board{position:relative;touch-action:none;filter:drop-shadow(0 3px 8px rgba(0,0,0,.2));transition:opacity .3s}
-#face{position:absolute;inset:0;clip-path:var(--cut,none);background:var(--shade)}
-#face i{position:absolute;width:12.5%;height:12.5%;background:var(--lit)}#face::after{content:"";position:absolute;inset:0;background:var(--grain) 0 0/85px}
+#face{position:absolute;inset:0;clip-path:var(--cut,none);/* thin enough for the marbling to show through */--s:light-dark(#B7A383B8,#35322CB0);--l:light-dark(#F0E9DBB8,#716B5EB0);background:repeating-conic-gradient(var(--s) 0 25%,var(--l) 0 50%) 0 0/25% 25%}
+#face::after{content:"";position:absolute;inset:0;background:var(--grain) 0 0/85px}
 #marks{position:absolute;inset:0;clip-path:var(--cut,none)}#board span{position:absolute;font-size:9.5px;line-height:1;opacity:.62;pointer-events:none}
 .at{position:absolute;left:0;top:0;width:12.5%;height:12.5%;pointer-events:none}
 .pc{transition:transform .26s var(--ease),opacity .2s;filter:drop-shadow(0 1.5px 1px rgba(0,0,0,.28))}.pc svg{width:100%;height:100%;display:block;transform:rotate(var(--r)) scale(.94);transition:transform .2s var(--spring)}
@@ -123,7 +123,7 @@ svg.i{width:22px;height:22px;display:block;flex:none;fill:none;stroke:currentCol
 [data-lay=side]:not([data-clock=""]):not(.home) :is(.end,.acts){flex-direction:column;align-items:stretch}[data-lay=side]:not([data-clock=""]):not(.home) .end>:last-child{text-align:left}[data-lay=side]:not([data-clock=""]):not(.home) .acts>span{display:none}[data-lay=side]:not([data-clock=""]):not(.home) :is(.go,.alt){flex:none;width:100%}
 [data-lay=side]:not([data-clock=""]):not(.home) #app>.paper{padding:12px 14px}
 /* The round buttons, under the clock and in line with it */
-#rail{position:fixed;z-index:2;top:240px;bottom:var(--foot);justify-content:space-between;right:calc(var(--in)/2 - 19px);display:flex;flex-direction:column;gap:10px}#rail:empty{display:none}#rail,#rail *{pointer-events:none}#rail .round,#rail .round *{pointer-events:auto}[data-clock=left] #rail{right:auto;left:calc(var(--in)/2 - 19px)}#rail .round{width:50px;height:50px;background:color-mix(in srgb,var(--ink) 11%,var(--ground))}
+#rail{position:fixed;z-index:2;top:240px;right:calc(var(--in)/2 - 19px);display:flex;flex-direction:column;gap:10px}#rail:empty{display:none}#rail,#rail *{pointer-events:none}#rail .round,#rail .round *{pointer-events:auto}[data-clock=left] #rail{right:auto;left:calc(var(--in)/2 - 19px)}#rail .round{width:50px;height:50px;background:color-mix(in srgb,var(--ink) 11%,var(--ground))}
 /* the other pages keep Home in that same place, and it stays there while they scroll */
 :not([data-clock=""])>#over{padding-right:calc(var(--sr) + 6px)}:not([data-clock=""])>#over .round[data-a=close]{position:fixed;top:240px;right:calc(var(--in)/2 - 19px)}[data-clock=left]>#over{padding:calc(var(--st) + 14px) 18px calc(var(--sb) + 30px) calc(var(--sl) + 6px)}[data-clock=left]>#over .round[data-a=close]{right:auto;left:calc(var(--in)/2 - 19px)}
 .elo small{font-size:14px}[data-lay=side]:not([data-clock=""]) .who .elo:has(small){width:100%;margin-left:0}
