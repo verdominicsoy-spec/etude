@@ -24,9 +24,7 @@ svg.i{width:22px;height:22px;display:block;flex:none;fill:none;stroke:currentCol
 /* An installed app can launch shorter than the screen, and iOS grows it once the page asks for the full height */
 @media(display-mode:standalone),(display-mode:fullscreen){html,body{height:100vh}}
 .short{--sb:0px!important}
-/* iPhone Duo keeps its clock and battery in a column down one side. The round buttons hang under them, as in Apple's own apps */
-#rail{position:fixed;z-index:2;right:calc((var(--sr) - 50px)/2);bottom:calc(var(--sb) + 14px);display:flex;flex-direction:column;gap:10px}#rail:empty{display:none}.left #rail{right:auto;left:calc((var(--sl) - 50px)/2)}
-.rail .acts:not(:has(button)){display:none}
+
 
 #app{position:fixed;inset:0;display:grid;grid-template:minmax(0,1fr) auto/minmax(0,1fr);gap:16px;padding:calc(var(--st) + 10px) calc(var(--sr) + 12px) max(calc(var(--sb) - 6px),12px) calc(var(--sl) + 12px)}
 #wall{position:relative;display:grid;grid-template-rows:auto minmax(0,1fr) auto;gap:8px}
@@ -85,7 +83,7 @@ svg.i{width:22px;height:22px;display:block;flex:none;fill:none;stroke:currentCol
 #ver{display:flex;align-items:center;gap:4px;min-height:44px;font-size:15px;color:var(--dim)}#ver svg{width:14px;height:14px}
 /* the picture starts below the words, however tall the card is */
 .home{--t:clamp(52px,16vmin,84px)}#poster svg.art{position:absolute;left:0;right:0;width:100%;top:calc(var(--st) + 96px + var(--t));height:calc(100% - var(--st) - 104px - var(--t) - var(--ch,200px));overflow:visible}
-.home #rail .round{background:var(--card);box-shadow:0 2px 8px rgba(0,0,0,.16)}
+.top{display:flex;align-items:baseline;gap:4px 12px;flex-wrap:wrap;justify-content:space-between}
 .end{display:flex;justify-content:space-between;align-items:flex-start;gap:12px}.end .big{font-size:40px}.end>:last-child{text-align:right;flex:none}
 .big{font-size:46px;line-height:1;letter-spacing:-.02em;font-variant-numeric:lining-nums tabular-nums}
 .chart{display:block;width:100%;height:64px;margin-top:10px;overflow:visible}.chart path{fill:none;stroke:var(--clay);stroke-width:2.5;stroke-linejoin:round;stroke-linecap:round}.chart line{stroke:var(--hair)}.chart circle{fill:var(--clay)}
@@ -105,16 +103,17 @@ svg.i{width:22px;height:22px;display:block;flex:none;fill:none;stroke:currentCol
 
 @media(max-height:620px) and (max-aspect-ratio:1/1){#card{padding:16px 16px 14px}#card h2{font-size:21px}.acts{margin-top:10px}#app{gap:12px}}
 /* One card height for playing, winning and looking back, so the board never changes size under your finger */
-@media(max-aspect-ratio:1/1),(max-width:559px){.live #card,.look #card{height:var(--fix)}:root{--fix:232px}.live #body,.look #body{display:flex;flex-direction:column;height:calc(100% - 20px)}.live #body>.acts,.look #body>.acts{margin-top:auto}.live:not(.done) #body{height:100%}.rail{--fix:174px}.rail .live:not(.done) .moves,.rail .look .moves{margin-top:auto}}
-@media(max-height:760px) and (max-aspect-ratio:1/1){:root:not(.rail){--fix:172px}:root:not(.rail) .moves{display:none}}
+@media(max-aspect-ratio:1/1),(max-width:559px){.live #card,.look #card{height:var(--fix)}:root{--fix:232px}.live #body,.look #body{display:flex;flex-direction:column;height:calc(100% - 20px)}.live #body>.acts,.look #body>.acts{margin-top:auto}.live:not(.done) #body{height:100%}}
+@media(max-height:760px) and (max-aspect-ratio:1/1){:root{--fix:194px}.live #card,.look #card{padding:16px 18px 14px}.live #bar,.look #bar{margin-bottom:10px}.live .moves,.look .moves{margin-top:0}.live .acts,.look .acts{margin-top:4px}.live #body,.look #body{height:calc(100% - 14px)}}
+@media(max-height:620px) and (max-aspect-ratio:1/1){:root{--fix:172px}.moves{display:none}}
 /* Duo open, and other wide screens. The card sits bottom right, under your thumb */
 @media(min-width:560px) and (min-aspect-ratio:1/1){
 .hang{grid-template-columns:repeat(auto-fill,minmax(176px,1fr))}
-#app{grid-template:minmax(0,1fr)/minmax(0,1fr) minmax(250px,34%);gap:22px;padding-top:calc(var(--st) + 14px);padding-bottom:max(var(--sb),14px)}
+#app{grid-template:minmax(0,1fr)/minmax(0,1fr) minmax(250px,35%);gap:22px;padding-top:calc(var(--st) + 14px);padding-bottom:max(var(--sb),14px)}
 #card{align-self:end;max-height:100%}#card h2{font-size:28px}
 #body .moves{flex-wrap:wrap;overflow:hidden auto;max-height:26vh;margin-inline:-8px 0;padding-inline:0;-webkit-mask:none;mask:none}
 .home #wall{grid-area:1/1/2/3}#poster{bottom:0}#poster svg.art{width:58%;height:calc(94% - var(--st) - 96px - var(--t))}.home #card{grid-area:1/2;z-index:1}.home #app{gap:0}#app{isolation:isolate}
-.acts{flex-wrap:wrap}.live .acts .round{flex:0 0 50px}}
+.look .acts{gap:5px}.look .round{width:44px;height:44px}.live .acts{gap:8px}.alt,.go{padding:0 6px}}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 #bar[hidden]{display:none}
 .log section{padding:18px 0;border-bottom:1px solid var(--hair)}.log small{font-size:14px;color:var(--dim)}.log h2{font-size:22px;line-height:1.2}.log ul{margin:8px 0 0;padding:0;list-style:none}.log li{position:relative;padding-left:18px;line-height:1.4}.log li+li{margin-top:6px}.log li::before{content:"";position:absolute;left:2px;top:.55em;width:6px;height:6px;background:var(--clay);border-radius:50% 40% 50% 45%}

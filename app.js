@@ -112,7 +112,7 @@ async function help() { if (!live() || busy || G.pos.side !== G.me) return; V = 
 
 /* ---------- drawing the board ---------- */
 function board() {
-  $('#wall').innerHTML = `<div class="who" id="them"></div><div id="fit"><div id="board" role="img"><div id="face">${Array.from({ length: 64 }, (_, i) => (i + (i >> 3)) % 2 ? '' : `<i style="left:${i % 8 * 12.5}%;top:${(i >> 3) * 12.5}%"></i>`).join('')}${Array.from({ length: 8 }, (_, i) => `<span style="right:4px;top:calc(${i * 12.5}% + 4px)">${G.me ? i + 1 : 8 - i}</span><span style="left:calc(${i * 12.5}% + 3px);top:calc(87.5% + 2px)">${FILES[G.me ? 7 - i : i]}</span>`).join('')}</div><div id="marks"></div><div id="men"></div></div></div><div class="who" id="us"></div>`;
+  $('#wall').innerHTML = `<div class="who" id="them" role="group"></div><div id="fit"><div id="board" role="img"><div id="face">${Array.from({ length: 64 }, (_, i) => (i + (i >> 3)) % 2 ? '' : `<i style="left:${i % 8 * 12.5}%;top:${(i >> 3) * 12.5}%"></i>`).join('')}${Array.from({ length: 8 }, (_, i) => `<span style="right:4px;top:calc(${i * 12.5}% + 4px)">${G.me ? i + 1 : 8 - i}</span><span style="left:calc(${i * 12.5}% + 3px);top:calc(87.5% + 2px)">${FILES[G.me ? 7 - i : i]}</span>`).join('')}</div><div id="marks"></div><div id="men"></div></div></div><div class="who" id="us" role="group"></div>`;
   pcs = []; const b = $('#board'); trim.observe(b); size.disconnect(); size.observe($('#fit')); fit();
   b.addEventListener('pointerdown', down); b.addEventListener('pointermove', shift); b.addEventListener('pointerup', lift); b.addEventListener('pointercancel', () => { drag = null; paint() }); paint();
 }
@@ -134,7 +134,7 @@ function paint() {
 function people(P) {
   const n = [0, 1].map(() => [0, 8, 2, 2, 2, 1, 1]); let sum = 0; P.b.forEach((p, s) => { if (p && !(s & 136)) { n[p >> 3][p & 7]--; sum += (p >> 3 ? -1 : 1) * [0, 1, 3, 3, 5, 9, 0][p & 7] } }); if (G.me) sum = -sum;
   const took = c => { let h = ''; for (const k of [5, 4, 3, 2, 1]) for (let i = 0; i < n[c ^ 1][k]; i++) h += use((c ^ 1) << 3 | k).replace('class="', `class="${i ? '' : 'n '}`); const d = c === G.me ? sum : -sum; return `<span class="took">${h}${d > 0 ? `<i>+${d}</i>` : ''}</span>` };
-  const mine = P.side === G.me, on = !G.res; $('#them').classList.toggle('on', on && !mine); $('#us').classList.toggle('on', on && mine); $('#them').innerHTML = `<b>${rank(G.bot)[0]}</b><span class="elo">${G.bot}</span>${took(G.me ^ 1)}`; $('#us').innerHTML = `<b>You</b><span class="elo">${G.res ? G.was : S.elo}</span>${took(G.me)}`;
+  const mine = P.side === G.me, on = !G.res && !P.over(); $('#them').classList.toggle('on', on && !mine); $('#us').classList.toggle('on', on && mine); $('#them').ariaLabel = on && !mine ? 'Their move' : null; $('#us').ariaLabel = on && mine ? 'Your move' : null; $('#them').innerHTML = `<b>${rank(G.bot)[0]}</b><span class="elo">${G.bot}</span>${took(G.me ^ 1)}`; $('#us').innerHTML = `<b>You</b><span class="elo">${G.res ? G.was : S.elo}</span>${took(G.me)}`;
 }
 
 /* ---------- touching the board ---------- */
@@ -183,11 +183,12 @@ function panel() {
     h = `<div class="end"><div><h2>${up ? `You’re ${rank(G.now)[0]} now` : how(G.res)}</h2><p class="sub">${esc(G.open || 'Untitled')}, ${many(Math.ceil(G.moves.length / 2), 'move')}</p></div><div><p class="big">${G.now}</p><p class="sub ${d > 0 && !G.free ? 'up' : ''}">${G.free ? 'Not rated' : d > 0 ? 'Up ' + d : d < 0 ? 'Down ' + -d : 'No change'}</p></div></div><div class="acts">${rnd1('shut', 'home', 'Home')}${btn('look', 'Look back')}${btn('new', 'Again', 'go')}</div>`;
   } else {
     const chk = G.pos.check(), mine = G.pos.side === G.me, away = V !== G.moves.length;
-    h = `<h2>${away ? 'Looking back' : confirmFlag ? 'Give this one up?' : mine ? chk ? 'You’re in check' : 'Your move' : hint === -1 ? 'Looking' : `${rank(G.bot)[0]} is thinking`}</h2><p class="sub">${away ? 'Tap the board to come back' : hint > 0 ? `Try ${G.pos.san(hint)}` : hint === -1 ? 'Finding you something' : esc(G.open || (G.me ? 'You have black' : 'You have white'))}${G.free ? '. Not rated' : ''}</p>${confirmFlag ? '' : list()}<div class="acts">${confirmFlag ? btn('no', 'Play on', 'go') + btn('yes', 'Resign') : rnd1('shut', 'home', 'Home') + '<span style="flex:1"></span>' + rnd1('hint', 'hint', G.free ? 'Hint' : 'Hint, makes the game unrated', hint === -1) + rnd1('undo', 'back', G.free ? 'Take back' : 'Take back, makes the game unrated', G.moves.length < 1 + G.me) + rnd1('flag', 'flag', 'Resign', G.moves.length < 2)}</div>`;
+    const note = [away ? 'Tap the board to return' : hint > 0 ? `Try ${G.pos.san(hint)}` : hint === -1 ? 'Looking' : chk && mine ? 'Check' : '', G.free ? 'Not rated' : ''].filter(Boolean).join('. ');
+    // Whose move it is shows as the clay dot by their name, so the card names the opening instead
+    h = `<div class="top"><h2>${confirmFlag ? 'Give this one up?' : away ? 'Looking back' : esc(G.open || (G.me ? 'You have black' : 'You have white'))}</h2>${note ? `<p class="sub">${note}</p>` : ''}</div>${confirmFlag ? '' : list()}<div class="acts">${confirmFlag ? btn('no', 'Play on', 'go') + btn('yes', 'Resign') : rnd1('shut', 'home', 'Home') + '<span style="flex:1"></span>' + rnd1('hint', 'hint', G.free ? 'Hint' : 'Hint, makes the game unrated', hint === -1) + rnd1('undo', 'back', G.free ? 'Take back' : 'Take back, makes the game unrated', G.moves.length < 1 + G.me) + rnd1('flag', 'flag', 'Resign', G.moves.length < 2)}</div>`;
   }
   document.body.classList.toggle('done', screen === 'play' && !!G.res); $('#bar').hidden = screen === 'home' && !S.elo;
   const sc = $('.moves')?.scrollLeft || 0; b.innerHTML = h; b.dataset.s = k; if (was !== k) { b.classList.remove('in'); b.offsetWidth; b.classList.add('in') } snip(b);
-  const rail = $('#rail'); rail.replaceChildren(...document.documentElement.classList.contains('rail') ? b.querySelectorAll('.round') : []);
   const m = $('.moves'), on = m?.querySelector('.on'); if (on) { m.scrollLeft = sc; const x = on.offsetLeft - m.offsetLeft - m.clientWidth / 2; m.scrollTo({ left: x, top: on.offsetTop - m.offsetTop - 60, behavior: still.matches ? 'auto' : 'smooth' }) }
 }
 async function weigh() { // what the engine makes of the move on screen
@@ -238,8 +239,6 @@ addEventListener('keydown', e => { if (e.key === 'Escape' && !$('#over').hidden)
 function paper() { document.documentElement.dataset.mode = S.opt.mode; grain(); const c = getComputedStyle(document.body).backgroundColor; document.querySelectorAll('meta[name=theme-color]').forEach(m => m.content = c) }
 matchMedia('(prefers-color-scheme:dark)').addEventListener('change', paper);
 function shape() {
-  const c = document.documentElement, q = getComputedStyle($('#probe')), R = parseFloat(q.paddingRight), L = parseFloat(q.paddingLeft), on = Math.max(R, L) >= 60 && innerHeight >= 500, was = c.classList.contains('rail');
-  c.classList.toggle('left', on && L > R); if (c.classList.toggle('rail', on) !== was) panel();
   document.documentElement.classList.toggle('short', matchMedia('(display-mode:standalone),(display-mode:fullscreen)').matches && $('#probe').offsetHeight - $('#app').offsetHeight > 20) }
 // Next frame, so changing the layout here can't set the same observer off again
 new ResizeObserver(() => requestAnimationFrame(sheet)).observe($('#card')); const fits = new ResizeObserver(() => requestAnimationFrame(shape)); fits.observe($('#app')); fits.observe($('#probe'), { box: 'border-box' }); addEventListener('scroll', () => scrollY && scrollTo(0, 0));
