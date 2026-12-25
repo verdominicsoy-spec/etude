@@ -158,7 +158,7 @@ function paint() {
 function people(P) {
   const n = [0, 1].map(() => [0, 8, 2, 2, 2, 1, 1]); let sum = 0; P.b.forEach((p, s) => { if (p && !(s & 136)) { n[p >> 3][p & 7]--; sum += (p >> 3 ? -1 : 1) * [0, 1, 3, 3, 5, 9, 0][p & 7] } }); if (G.me) sum = -sum;
   // More than two of a kind shows as one and a number
-  const took = c => { let h = ''; for (const k of [5, 4, 3, 2, 1]) { const m = n[c ^ 1][k]; for (let i = 0; i < (m > 2 ? 1 : m); i++) h += use((c ^ 1) << 3 | k).replace('class="', `class="${i ? '' : 'n '}`); if (m > 2) h += `<small>${m}</small>` } const d = c === G.me ? sum : -sum; return `<span class="took">${h}${d > 0 ? `<i>+${d}</i>` : ''}</span>` };
+  const took = c => { let h = ''; for (const k of [5, 4, 3, 2, 1]) { const m = n[c ^ 1][k]; for (let i = 0; i < (m > 2 ? 1 : m); i++) h += use((c ^ 1) << 3 | k).replace('class="', `class="${i ? '' : 'n '}`); if (m > 2) h += `<small>${m}</small>` } const d = c === G.me ? sum : -sum; return h || d > 0 ? `<span class="took">${h}${d > 0 ? `<i>+${d}</i>` : ''}</span>` : '' };
   const mine = P.side === G.me, on = !G.res && !P.over(); $('#them').classList.toggle('on', on && !mine); $('#us').classList.toggle('on', on && mine); $('#them').ariaLabel = on && !mine ? 'Their move' : null; $('#us').ariaLabel = on && mine ? 'Your move' : null; $('#them').innerHTML = `<b>${rank(G.bot)[0]}</b><span class="elo">${G.bot}</span>${took(G.me ^ 1)}`; $('#us').innerHTML = `<b>You</b><span class="elo">${G.free && !G.res ? 'Not rated' : G.res ? G.was : S.elo}</span>${took(G.me)}`; sheet();
 }
 

@@ -1,5 +1,6 @@
 // What changed, newest first. The top entry is the version on the title screen.
 const LOG = [
+  ['1.5.1', 'Pieces in their place', ['With the Duo open, taken pieces sit beside the player who took them']],
   ['1.5', 'Just the two of you', ['While you play, the card is only the two names and what each side has taken', 'On iPhone Duo the buttons hang under the clock, clear of it even when music is playing', 'Fixed the title card, whose paper could stop short of its buttons']],
   ['1.4', 'Premoves and a bigger board', ['The board fills the screen, folded or open. Names and taken pieces moved onto the card', 'Line up your next move while they think. It shows in clay stripes and plays by itself if it’s legal', 'Tap anywhere on the board to cancel it', 'A piece you pick up during their move stays in your hand']],
   ['1.3', 'Clay is back', ['A clay dot marks whose move it is, in place of the words', 'The pawn on the title screen is clay, and so are the starting buttons', 'The round buttons are back on the card, where the words used to be']],
