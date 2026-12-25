@@ -11,5 +11,6 @@ On an iPhone, open that in Safari, tap Share, then Add to Home Screen. It gets i
 | `rules.js` | The rules of chess and the engine |
 | `worker.js` | Runs the engine off the main thread |
 | `openings.js` | Opening names, which the opponent also plays from |
+| `news.js` | The version and what changed. Add an entry at the top for each release |
 | `app.js`, `style.css` | Everything you see |
 | `sw.js` | Keeps it working offline |
