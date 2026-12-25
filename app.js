@@ -75,7 +75,7 @@ const trim = new ResizeObserver(L => L.forEach(o => snipOne(o.target)));
 const snip = root => root.querySelectorAll('.cut').forEach(e => { snipOne(e); trim.observe(e) });
 function sheet() {
   document.querySelectorAll('.paper').forEach(c => {
-    const w = c.offsetWidth, h = c.offsetHeight; if (!w) return; const p = cut(w, h, Math.min(26, h * .3)); if (c.id === 'card') document.documentElement.style.setProperty('--ch', h + 'px');
+    const w = c.offsetWidth, h = c.offsetHeight; if (!w) return; const p = cut(w, h, Math.min(26, h * .3)); c.dataset.r = Math.min(26, h * .3); if (c.id === 'card') document.documentElement.style.setProperty('--ch', h + 'px');
     c.querySelector('.sheet').innerHTML = `<svg><path d="${p}"/></svg>`; c.querySelector('.grain').style.clipPath = `path("${p}")`;
   });
 }
@@ -90,6 +90,9 @@ const use = p => `<svg viewBox="0 0 100 100" class="${p >> 3 ? 'b' : 'w'}" aria-
 const xy = s => { const f = s & 7, r = s >> 4; return G.me ? [7 - f, r] : [f, 7 - r] }, place = s => { const [x, y] = xy(s); return `translate(${x * 100}%,${y * 100}%)` };
 function load(g, v) { G = { ...g, moves: [...g.moves], ...(g.at ? { at: [...g.at] } : {}) }; name(); V = v ?? G.moves.length; sel = -1; pre = drag = null; hint = 0; evals = []; pcs = [] }
 function name() { G.legal = null; const P = new Pos(); G.sans = G.moves.map(m => { const s = P.san(m); P.make(m); return s }); G.pos = P; G.open = opening(G.moves) }
+// Pieces land on the glass and the paper underneath feels it
+const middle = s => { const r = $('#board')?.getBoundingClientRect(), [x, y] = xy(s); return r && [r.left + (x + .5) * r.width / 8, r.top + (y + .5) * r.width / 8] };
+const drop = (s, k) => setTimeout(() => { const p = middle(s); p && window.marbling?.ripple(...p, k) }, 170);
 const live = () => screen === 'play' && !G.res;
 
 function start(me) {
@@ -111,7 +114,7 @@ async function turn() {
   if (G !== g || G.moves.length !== n || !live()) return; busy = false; if (a.at) { G.bend = a.bend; G.at.push(Math.round(a.at)) } move(m);
 }
 function move(m) {
-  const got = G.pos.b[to(m)], follow = V === G.moves.length; G.legal = null; G.sans.push(G.pos.san(m)); G.moves.push(m); G.pos.make(m); if (follow) V = G.moves.length; hint = 0; confirmFlag = false; G.open = opening(G.moves); keep();
+  drop(to(m), G.pos.b[to(m)] ? 1.7 : 1); const got = G.pos.b[to(m)], follow = V === G.moves.length; G.legal = null; G.sans.push(G.pos.san(m)); G.moves.push(m); G.pos.make(m); if (follow) V = G.moves.length; hint = 0; confirmFlag = false; G.open = opening(G.moves); keep();
   // A piece you've picked up during their move stays in your hand, unless they took it
   if (G.pos.side !== G.me || sel >= 0 && G.pos.b[sel] >> 3 !== G.me || sel >= 0 && !G.pos.b[sel]) { sel = -1; drag = null }
   $('#say').textContent = (G.pos.side === G.me ? 'They play ' : 'You play ') + G.sans.at(-1); tap(got ? 1500 : 900, got ? .32 : .22); paint(); turn();
@@ -120,14 +123,14 @@ function finish(o) {
   const s = o.w === 2 ? .5 : o.w === G.me ? 1 : 0, was = S.elo; G.res = { s, how: o.how }; G.was = was; G.bot = level(G); busy = false; sel = -1; drag = null; if (pre) pre = null; paint();
   if (!G.free) { S.elo = Math.max(100, S.elo + gain(was, G.bot, s)); S.best = Math.max(S.best, S.elo); S.hist.push({ s, e: S.elo }) }
   G.now = S.elo; S.games.unshift({ id: G.id, date: Date.now(), me: G.me, bot: G.bot, moves: G.moves, free: G.free, res: G.res, was, now: S.elo, ...(G.at ? { bend: 0 } : {}) }); S.games.length = Math.min(S.games.length, 300); S.cur = null; save();
-  go(climb(was), 0); panel(); setTimeout(() => go(climb(S.elo), 1300), 500); if (s === 1) setTimeout(() => tap(500, .4), 200);
+  go(climb(was), 0); panel(); setTimeout(() => go(climb(S.elo), 1300), 500); if (s === 1) { setTimeout(() => tap(500, .4), 200); const p = middle(G.pos.king[G.me ^ 1]); setTimeout(() => screen === 'play' && G.res && window.marbling?.bloom(...p), 450) }
 }
 function back() { quit(); busy = false; pre = null; G.free = true; let n = G.pos.side === G.me ? 2 : 1; while (n-- && G.moves.length) G.moves.pop(); name(); V = G.moves.length; hint = 0; sel = -1; keep(); tap(); paint(); turn() }
 async function help() { if (!live() || busy || G.pos.side !== G.me) return; V = G.moves.length; G.free = true; keep(); const g = G, n = G.moves.length; hint = -1; panel(); const r = await engine({ moves: G.moves, ms: 700 }); if (G === g && G.moves.length === n) { hint = r.move; paint(); panel() } }
 
 /* ---------- drawing the board ---------- */
 function board() {
-  $('#wall').innerHTML = `<div id="board" role="img"><div id="face">${Array.from({ length: 8 }, (_, i) => `<span style="right:4px;top:calc(${i * 12.5}% + 4px)">${G.me ? i + 1 : 8 - i}</span><span style="left:calc(${i * 12.5}% + 3px);top:calc(87.5% + 2px)">${FILES[G.me ? 7 - i : i]}</span>`).join('')}</div><svg id="rim" aria-hidden="true"><defs><linearGradient id="edge" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="currentColor" stop-opacity=".75"/><stop offset=".35" stop-color="currentColor" stop-opacity=".12"/><stop offset=".7" stop-color="currentColor" stop-opacity=".08"/><stop offset="1" stop-color="currentColor" stop-opacity=".5"/></linearGradient></defs><path/></svg><div id="marks"></div><div id="men"></div></div>`;
+  $('#wall').innerHTML = `<div id="board" role="img"><div id="face">${Array.from({ length: 8 }, (_, i) => `<span style="right:4px;top:calc(${i * 12.5}% + 4px)">${G.me ? i + 1 : 8 - i}</span><span style="left:calc(${i * 12.5}% + 3px);top:calc(87.5% + 2px)">${FILES[G.me ? 7 - i : i]}</span>`).join('')}</div><svg id="rim" aria-hidden="true"><path/></svg><div id="marks"></div><div id="men"></div></div>`;
   pcs = []; const b = $('#board'); trim.observe(b); lay(); snipOne(b);
   b.addEventListener('pointerdown', down); b.addEventListener('pointermove', shift); b.addEventListener('pointerup', lift); b.addEventListener('pointercancel', () => { drag = null; paint() }); paint();
 }
@@ -236,7 +239,7 @@ function panel() {
     // Opened out there's a column to fill, so the opening and the moves go there
     h = `${h2 ? `<h2>${h2}</h2>` : `<h2 class="roomy">${esc(G.open || (G.me ? 'You have black' : 'You have white'))}</h2>`}${confirmFlag ? '' : `<div class="roomy">${list()}</div>`}<div class="acts">${confirmFlag ? btn('no', 'Play on', 'go') + btn('yes', 'Resign') : rnd1('shut', 'home', 'Home') + '<span></span>' + rnd1('hint', 'hint', G.free ? 'Hint' : 'Hint, makes the game unrated', hint === -1) + rnd1('undo', 'back', G.free ? 'Take back' : 'Take back, makes the game unrated', G.moves.length < 1 + G.me) + rnd1('flag', 'flag', 'Resign', G.moves.length < 2)}</div>`;
   }
-  document.body.classList.toggle('done', screen === 'play' && !!G.res); document.body.classList.toggle('asking', screen === 'play' && confirmFlag); $('#bar').hidden = screen === 'home' && !S.elo;
+  document.body.classList.toggle('done', screen === 'play' && !!G.res); document.body.classList.toggle('won', screen === 'play' && G.res?.s === 1); document.body.classList.toggle('asking', screen === 'play' && confirmFlag); $('#bar').hidden = screen === 'home' && !S.elo;
   const sc = $('.moves')?.scrollLeft || 0; b.innerHTML = h; b.dataset.s = k; if (was !== k) { b.classList.remove('in'); b.offsetWidth; b.classList.add('in') } snip(b);
   $('#rail').replaceChildren(...screen !== 'home' && document.body.dataset.clock ? b.querySelectorAll('.round') : []);
   follow(true, sc);
@@ -250,12 +253,12 @@ async function weigh() { // what the engine makes of the move on screen
 /* ---------- screens ---------- */
 // The poster's table: a chessboard seen from its edge, every tile cut by hand
 function floor() {
-  let h = '<path d="M-400 292 800 286V900H-400Z" fill="var(--shade)"/>'; const X = (c, y) => 200 + c * (30 + (y - 290) * .62), Y = [289, 308, 336, 378, 442, 540, 690, 900];
-  for (let r = 0; r < 7; r++) for (let c = -9; c < 9; c++) if ((r + c) % 2) h += `<path d="M${X(c, Y[r])} ${Y[r]} ${X(c + 1, Y[r])} ${Y[r] - .4} ${X(c + 1, Y[r + 1])} ${Y[r + 1]} ${X(c, Y[r + 1])} ${Y[r + 1] + .6}Z" fill="var(--lit)"/>`;
+  let h = '<path id="floor" d="M-400 289H800V900H-400Z" fill="var(--s)"/>'; const X = (c, y) => 200 + c * (30 + (y - 290) * .62), Y = [289, 308, 336, 378, 442, 540, 690, 900];
+  for (let r = 0; r < 7; r++) for (let c = -9; c < 9; c++) if ((r + c) % 2) h += `<path d="M${X(c, Y[r])} ${Y[r]} ${X(c + 1, Y[r])} ${Y[r]} ${X(c + 1, Y[r + 1])} ${Y[r + 1]} ${X(c, Y[r + 1])} ${Y[r + 1] + .6}Z" fill="var(--l)"/>`;
   return h;
 }
 function show(s) {
-  screen = s; confirmFlag = false; document.body.className = s === 'home' ? 'home' : s === 'play' ? 'live' : 'look';
+  screen = s; confirmFlag = false; if (!(s === 'play' && G.res)) window.marbling?.clear(); document.body.className = s === 'home' ? 'home' : s === 'play' ? 'live' : 'look';
   if (s === 'home') $('#wall').innerHTML = `<div id="poster"><svg class="art" viewBox="50 150 290 230" preserveAspectRatio="xMidYMid meet" aria-hidden="true">${floor()}<g class="b" transform="translate(76 152) rotate(-2 90 90) scale(1.9)"><use href="#p6" width="100" height="100"/></g><g class="clay" transform="translate(236 252) rotate(4 40 40) scale(.8)"><use href="#p1" width="100" height="100"/></g></svg><i style="position:absolute;inset:0;background:var(--grain) 0 0/85px"></i><div><h1>Étude</h1><p>Chess that keeps up with you</p><button id="ver" data-a="news">Version ${LOG[0][0]}. ${LOG[0][1]}${ico('right')}</button></div></div>`;
   else board(); panel(); sheet();
 }
