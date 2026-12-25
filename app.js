@@ -134,7 +134,7 @@ function paint() {
 function people(P) {
   const n = [0, 1].map(() => [0, 8, 2, 2, 2, 1, 1]); let sum = 0; P.b.forEach((p, s) => { if (p && !(s & 136)) { n[p >> 3][p & 7]--; sum += (p >> 3 ? -1 : 1) * [0, 1, 3, 3, 5, 9, 0][p & 7] } }); if (G.me) sum = -sum;
   const took = c => { let h = ''; for (const k of [5, 4, 3, 2, 1]) for (let i = 0; i < n[c ^ 1][k]; i++) h += use((c ^ 1) << 3 | k).replace('class="', `class="${i ? '' : 'n '}`); const d = c === G.me ? sum : -sum; return `<span class="took">${h}${d > 0 ? `<i>+${d}</i>` : ''}</span>` };
-  $('#them').innerHTML = `<b>${rank(G.bot)[0]}</b><span class="elo">${G.bot}</span>${took(G.me ^ 1)}`; $('#us').innerHTML = `<b>You</b><span class="elo">${G.res ? G.was : S.elo}</span>${took(G.me)}`;
+  const mine = P.side === G.me, on = !G.res; $('#them').classList.toggle('on', on && !mine); $('#us').classList.toggle('on', on && mine); $('#them').innerHTML = `<b>${rank(G.bot)[0]}</b><span class="elo">${G.bot}</span>${took(G.me ^ 1)}`; $('#us').innerHTML = `<b>You</b><span class="elo">${G.res ? G.was : S.elo}</span>${took(G.me)}`;
 }
 
 /* ---------- touching the board ---------- */
@@ -170,7 +170,7 @@ function chart() {
 function panel() {
   const b = $('#body'), was = b.dataset.s, k = screen + (screen === 'play' && G.res ? 'end' : '') + (S.elo ? '' : '0'); let h;
   if (screen === 'home') {
-    if (!S.elo) h = `<h2>How well do you play?</h2><p class="sub">Just a starting point. It finds your level in a few games.</p><div class="acts">${btn('first" data-n="500', 'New')}${btn('first" data-n="900', 'Casual')}${btn('first" data-n="1400', 'Strong')}</div>`;
+    if (!S.elo) h = `<h2>How well do you play?</h2><p class="sub">Just a starting point. It finds your level in a few games.</p><div class="acts">${btn('first" data-n="500', 'New', 'go')}${btn('first" data-n="900', 'Casual', 'go')}${btn('first" data-n="1400', 'Strong', 'go')}</div>`;
     else { const u = above(S.elo), w = S.hist.filter(o => o.s === 1).length, d = S.hist.filter(o => o.s === .5).length, n = S.hist.length;
       h = `<div class="line"><div class="g"><p class="sub">${rank(S.elo)[0]}${n < 6 ? ', still placing you' : ''}</p><p class="big">${S.elo}</p></div>${rnd1('hang', 'frame', 'Collection', !S.games.length)}${rnd1('set', 'gear', 'Settings')}</div><p class="sub" style="margin-top:6px">${u ? `${u[1] - S.elo} to ${u[0]}` : 'The top rank'}${n ? `. ${w} won, ${d} drawn, ${n - w - d} lost` : ''}</p>${chart()}<div class="acts">${S.cur ? btn('resume', 'Carry on', 'go') : btn('new', 'Play', 'go')}</div>` }
     go(S.elo ? climb(S.elo) : .5);
@@ -204,7 +204,7 @@ function floor() {
 }
 function show(s) {
   screen = s; confirmFlag = false; document.body.className = s === 'home' ? 'home' : s === 'play' ? 'live' : 'look';
-  if (s === 'home') $('#wall').innerHTML = `<div id="poster"><svg class="art" viewBox="50 150 290 230" preserveAspectRatio="xMidYMid meet" aria-hidden="true">${floor()}<g class="b" transform="translate(76 152) rotate(-2 90 90) scale(1.9)"><use href="#p6" width="100" height="100"/></g><g class="w" transform="translate(236 252) rotate(4 40 40) scale(.8)"><use href="#p1" width="100" height="100"/></g></svg><i style="position:absolute;inset:0;background:var(--grain) 0 0/85px"></i><div><h1>Étude</h1><p>Chess that keeps up with you</p><button id="ver" data-a="news">Version ${LOG[0][0]}. ${LOG[0][1]}${ico('right')}</button></div></div>`;
+  if (s === 'home') $('#wall').innerHTML = `<div id="poster"><svg class="art" viewBox="50 150 290 230" preserveAspectRatio="xMidYMid meet" aria-hidden="true">${floor()}<g class="b" transform="translate(76 152) rotate(-2 90 90) scale(1.9)"><use href="#p6" width="100" height="100"/></g><g class="clay" transform="translate(236 252) rotate(4 40 40) scale(.8)"><use href="#p1" width="100" height="100"/></g></svg><i style="position:absolute;inset:0;background:var(--grain) 0 0/85px"></i><div><h1>Étude</h1><p>Chess that keeps up with you</p><button id="ver" data-a="news">Version ${LOG[0][0]}. ${LOG[0][1]}${ico('right')}</button></div></div>`;
   else board(); panel(); sheet();
 }
 const day = d => new Date(d).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });

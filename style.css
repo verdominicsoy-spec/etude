@@ -18,6 +18,7 @@ h1,h2,p{margin:0;font-weight:500}
 svg.i{width:22px;height:22px;display:block;flex:none;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 .c{fill:var(--a);stroke:var(--z);stroke-width:3.2;stroke-linejoin:round}.l{fill:none;stroke:var(--z);stroke-width:3.2;stroke-linecap:round}
 .w{--a:light-dark(#FFFDF8,#F0EDE4);--z:#141413}.b{--a:light-dark(#23221F,#141413);--z:light-dark(#F6F1E6,#CFC9BA)}
+.clay{--a:#D97757;--z:#141413}
 #probe{position:fixed;top:0;height:100vh;visibility:hidden;padding:0 var(--sr) 0 var(--sl)}
 #say{position:fixed;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
 /* An installed app can launch shorter than the screen, and iOS grows it once the page asks for the full height */
@@ -50,7 +51,9 @@ svg.i{width:22px;height:22px;display:block;flex:none;fill:none;stroke:currentCol
 
 /* board */
 .who{display:flex;align-items:center;gap:10px;min-height:30px;padding:0 4px;font-size:17px;width:var(--board,100%);justify-self:center}
-.who b{font-weight:600}.who .elo{color:var(--dim);font-size:15px;font-variant-numeric:lining-nums tabular-nums}
+.who b{font-weight:600}
+/* whose move it is */
+.who::before{content:"";width:0;height:12px;margin-right:-10px;border-radius:50% 44% 52% 46%;background:var(--clay);transform:scale(0);transition:transform .3s var(--spring),width .3s var(--ease),margin .3s var(--ease)}.who.on::before{width:12px;margin-right:0;transform:none}.who .elo{color:var(--dim);font-size:15px;font-variant-numeric:lining-nums tabular-nums}
 .who .took{margin-left:auto;display:flex;align-items:center;font-size:14px;color:var(--dim)}.took svg{width:21px;height:21px;margin-left:-9px}.took svg.n{margin-left:-2px}.took i{font-style:normal;margin-left:6px}
 #fit{position:relative;display:grid;place-items:center}
 #board{position:relative;touch-action:none;filter:drop-shadow(0 3px 8px rgba(0,0,0,.2));transition:opacity .3s}
