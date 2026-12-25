@@ -1,0 +1,15 @@
+# Étude
+
+Chess against one opponent that keeps up with you. Win and it gets harder, lose and it eases off.
+
+## [▶ Play it here](https://verdominicsoy-spec.github.io/etude/)
+
+On an iPhone, open that in Safari, tap Share, then Add to Home Screen. It gets its own icon, plays full screen and works offline.
+
+| File | What's in it |
+| --- | --- |
+| `rules.js` | The rules of chess and the engine |
+| `worker.js` | Runs the engine off the main thread |
+| `openings.js` | Opening names, which the opponent also plays from |
+| `app.js`, `style.css` | Everything you see |
+| `sw.js` | Keeps it working offline |
