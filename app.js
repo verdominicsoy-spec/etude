@@ -111,16 +111,16 @@ function sheet() {
     const s = c.querySelector('.sheet'); s.style.borderRadius = r.map(v => v + 'px').join(' '); s.innerHTML = `<svg><path d="${p}"/></svg>`; c.querySelector('.grain').style.clipPath = `path("${p}")`;
   });
 }
-// The clay line: how far to the next rank, or who's better when you look back
+// The clay line: how far to the next rank
 let at = .5, walk;
 const dot = t => { at = t; $('#bar i').style.width = t * 100 + '%' };
 function go(t, ms = 700) { cancelAnimationFrame(walk); if (still.matches) return dot(t); const a = at, t0 = performance.now(), f = n => { const k = clamp((n - t0) / ms, 0, 1), e = k < .5 ? 4 * k ** 3 : 1 - (2 - 2 * k) ** 3 / 2; dot(a + (t - a) * e); if (k < 1) walk = requestAnimationFrame(f) }; walk = requestAnimationFrame(f) }
 
 /* ---------- the game on screen ---------- */
-let screen = 'home', G = null, V = 0, pcs = [], sel = -1, drag = null, hint = 0, busy = false, evals = [], confirmFlag = false, pre = null;
+let screen = 'home', G = null, V = 0, pcs = [], sel = -1, drag = null, hint = 0, busy = false, evals = [], seen = {}, confirmFlag = false, pre = null;
 const use = p => `<svg viewBox="0 0 100 100" class="${p >> 3 ? 'b' : 'w'}" aria-hidden="true"><use href="#p${p & 7}"/></svg>`;
 const xy = s => { const f = s & 7, r = s >> 4; return G.me ? [7 - f, r] : [f, 7 - r] }, place = s => { const [x, y] = xy(s); return `translate(${x * 100}%,${y * 100}%)` };
-function load(g, v) { G = { ...g, moves: [...g.moves], ...(g.at ? { at: [...g.at] } : {}) }; name(); V = v ?? G.moves.length; sel = -1; pre = drag = null; hint = 0; evals = []; pcs = [] }
+function load(g, v) { G = { ...g, moves: [...g.moves], ...(g.at ? { at: [...g.at] } : {}) }; name(); V = v ?? G.moves.length; sel = -1; pre = drag = null; hint = 0; evals = g.id ? seen[g.id] ||= [] : []; pcs = [] }
 function name() { G.legal = null; const P = new Pos(G.fen); G.sans = G.moves.map(m => { const s = P.san(m); P.make(m); return s }); G.pos = P; G.open = G.fen ? '' : opening(G.moves) }
 // Pieces land on the glass and the paper underneath feels it
 const middle = s => { const r = $('#board')?.getBoundingClientRect(), [x, y] = xy(s); return r && [r.left + (x + .5) * r.width / 8, r.top + (y + .5) * r.width / 8] };
@@ -181,10 +181,10 @@ function lay() {
   const clock = Math.max(L, R) >= 60 && H >= 500, side = W >= 560 && W >= H, P = 8, open = clock && Math.min(W, H) >= 560, col = Math.max(L, R) - 4, pl = clock && L > R ? col : P + (clock ? 0 : L), pr = clock && R >= L ? col : P + (clock ? 0 : R);
   // The same gap all round, so the corners can follow the screen's. What's in the card clears the home bar
   const foot = side ? 12 : 10, eight = n => Math.max(160, Math.floor(n / 8) * 8), wide = W - pl - pr, tall = H - T - foot - P;
-  // Standing up, their card goes above the board and yours below. Yours is given room for the longest thing it says, so the board stays put when a game ends, and between them they use all that's left
-  const z = eight(side ? Math.min(tall, wide - 12 - (clock ? 190 : 262)) : Math.min(wide, tall - 20 - 48 - 150)), spare = tall - 20 - z, foeH = Math.min(150, spare - Math.max(clock ? 156 : 150, spare * .58)), room = spare - foeH;
+  // Standing up, their card goes above the board and yours below. Yours is given room for the longest thing it says, so the board stays put when a game ends, and between them they use all that's left. Looking back, theirs gives up what the graph needs
+  const z = eight(side ? Math.min(tall, wide - 12 - (clock ? 190 : 262)) : Math.min(wide, tall - 20 - 48 - 150)), spare = tall - 20 - z, foe0 = Math.min(150, spare - Math.max(clock ? 156 : 150, spare * .58)), foeH = screen === 'look' && !side ? clamp(spare - (clock ? 228 : 284), Math.min(50, foe0), foe0) : foe0, room = spare - foeH;
   hinge = clock && !open ? R > L ? -1 : 1 : 0; shell = open ? [55, 55, 55, 55] : hinge < 0 ? [8, 59, 59, 8] : hinge ? [59, 8, 8, 59] : B >= 20 ? [0, 0, 55, 55] : [0, 0, 0, 0];
-  const D = document.body.dataset, was = D.clock; D.lay = side ? 'side' : 'stack'; D.size = side || foeH >= 84 ? 'big' : 'small'; D.moves = side || clock || room >= 200 ? 'all' : 'none'; D.clock = clock ? L > R ? 'left' : 'right' : '';
+  const D = document.body.dataset, was = D.clock; D.lay = side ? 'side' : 'stack'; D.size = side || foeH >= 84 ? 'big' : 'small'; D.moves = side || clock || room >= (screen === 'look' ? 245 : 200) ? 'all' : 'none'; D.clock = clock ? L > R ? 'left' : 'right' : '';
   for (const [k, v] of Object.entries({ z, room, foot, pl, pr, foe: foeH, in: clock ? col + 4 : 0, top: side ? T + (H - T - z) / 2 : T + P, base: side ? (H - T - z) / 2 : foot, took: side ? clock ? 22 : 27 : Math.min(48, foeH - 62, clock ? 48 : room - 120) })) root.style.setProperty('--' + k, v + 'px');
   const b = $('#board'); if (b) { b.style.width = b.style.height = z + 'px'; snipOne(b) }
   if (was !== D.clock && screen !== 'home') panel(); follow(false); sheet(); snip($('#body')); // the safe area can arrive after the page does, so redraw the paper here too
@@ -273,6 +273,30 @@ function follow(glide, sc) {
   const m = $('.moves'), on = m?.querySelector('.on'); if (!m) return; (m.onscroll = () => m.classList.toggle('cut', m.scrollTop > 4))(); if (!on) return; if (sc != null) m.scrollLeft = sc;
   m.scrollTo({ left: on.offsetLeft - m.offsetLeft - m.clientWidth / 2, top: on.offsetTop - m.offsetTop - 60, behavior: glide && !still.matches ? 'smooth' : 'instant' });
 }
+// Looking back: who's better on this move, and what was best
+const edge = n => { const v = evals[n]; if (v) return clamp(1 / (1 + 10 ** ((G.me ? v.score : -v.score) / 400)), .03, .97); return n === G.moves.length && G.pos.over() ? G.res.s === 1 ? .97 : G.res.s ? .5 : .03 : null };
+function verdict() {
+  const v = evals[V], P = G.view || G.pos, o = P.over(); let t = 'Looking', c = v?.score; if (c !== undefined) { const m = G.me ? -c : c, who = m > 0 ? 'You’re' : 'They’re'; t = Math.abs(c) > 29000 ? `${m > 0 ? 'You mate' : 'They mate'} in ${Math.ceil((30000 - Math.abs(c)) / 2)}` : Math.abs(m) < 40 ? 'Even' : `${who} ${Math.abs(m) > 500 ? 'winning' : Math.abs(m) > 150 ? 'better' : 'a touch better'}` }
+  if (o) t = how(G.res);
+  return `<div class="turn"><h2>${t}</h2>${o ? '' : `<span class="sub">${V ? 'Move ' + Math.ceil(V / 2) : 'Start'}</span>`}</div><p class="sub ${confirmFlag ? 'up' : ''}">${confirmFlag ? 'Tap the bin again to take this one down' : o ? esc(G.open || 'Untitled') : slip(V) ? `A slip. ${play(G.moves.slice(0, V - 1)).san(evals[V - 1].move)} was better` : v?.move ? `Best here is ${P.san(v.move)}${G.sans[V] ? G.sans[V] === P.san(v.move) ? ', and it was played' : `, ${P.side === G.me ? 'you' : 'they'} played ${G.sans[V]}` : ''}` : '&nbsp;'}</p>`;
+}
+// The whole game as a tide line. Above the middle it's yours, below it's theirs. It fills in as the engine reads
+function tide() {
+  const N = G.moves.length || 1, x = n => n / N * 100, y = e => (1 - e) * 100, runs = []; let run, h = '', dots = '';
+  for (let n = 0; n <= G.moves.length; n++) { const e = edge(n); if (e === null) { run = null; continue } run || runs.push(run = []); run.push([x(n), y(e)]); if (slip(n)) dots += `<i class="slid" style="left:${x(n)}%;top:${y(e)}%"></i>` }
+  for (const p of runs) { const l = p.map(q => q.map(k => k.toFixed(2)).join(' ')).join('L'); h += `<path class="fill" d="M${p[0][0].toFixed(2)} 50L${l}L${p.at(-1)[0].toFixed(2)} 50Z"/><path class="run" vector-effect="non-scaling-stroke" d="M${l}"/>` }
+  const e = edge(V), full = Math.ceil(G.moves.length / 2), gap = [5, 10, 20, 50].find(g => full / g <= 6) || 100; let marks = ''; for (let k = gap; k * 2 - 1 < N * .96; k += gap) marks += `<small style="left:${x(k * 2 - 1)}%">${k}</small>`;
+  return `<div class="sea" role="img" aria-label="Who was ahead, move by move. Above the middle is you, below is them"><svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><defs><linearGradient id="tidal" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="0" y2="100"><stop offset=".5" class="mine"/><stop offset=".5" class="theirs"/></linearGradient></defs>${h}<line x1="0" x2="100" y1="50" y2="50" vector-effect="non-scaling-stroke"/></svg><b>You</b><b>Them</b>${dots}<i class="now" style="left:${x(V)}%"></i>${e === null ? '' : `<i class="here" style="left:${x(V)}%;top:${y(e)}%"></i>`}</div><div class="nums" aria-hidden="true">${marks}</div>`;
+}
+// Slide along it to go through the game. The engine waits until you let go
+let tiding = false;
+function surf(e) {
+  const r = $('.sea')?.getBoundingClientRect(); if (!r) return; const n = clamp(Math.round((e.clientX - r.left) / r.width * G.moves.length), 0, G.moves.length); if (n === V) return;
+  V = n; feel(5); paint(); $('#body .top').innerHTML = verdict(); $('.tide').innerHTML = tide(); document.querySelectorAll('.moves button').forEach(b => b.classList.toggle('on', +b.dataset.n === V)); follow(false);
+}
+$('#body').addEventListener('pointerdown', e => { if (screen !== 'look' || !e.isPrimary || !e.target.closest('.tide')) return; tiding = true; confirmFlag = false; quit(); $('#body').setPointerCapture(e.pointerId); surf(e) });
+$('#body').addEventListener('pointermove', e => tiding && surf(e));
+['pointerup', 'pointercancel'].forEach(k => $('#body').addEventListener(k, () => { if (!tiding) return; tiding = false; if (screen === 'look') weigh() }));
 function panel() {
   const b = $('#body'), was = b.dataset.s, k = screen + (screen === 'play' && G.res ? 'end' : '') + (S.elo ? '' : '0'); let h;
   if (screen === 'home') {
@@ -282,9 +306,7 @@ function panel() {
     go(S.elo ? climb(S.elo) : .5);
   } else if (screen === 'study') h = lectern();
   else if (screen === 'look') {
-    const v = evals[V], P = G.view || G.pos, o = P.over(); let t = 'Looking', c = v?.score; if (c !== undefined) { const m = G.me ? -c : c, who = m > 0 ? 'You’re' : 'They’re'; t = Math.abs(c) > 29000 ? `${m > 0 ? 'You mate' : 'They mate'} in ${Math.ceil((30000 - Math.abs(c)) / 2)}` : Math.abs(m) < 40 ? 'Even' : `${who} ${Math.abs(m) > 500 ? 'winning' : Math.abs(m) > 150 ? 'better' : 'a touch better'}`; go(clamp(1 / (1 + 10 ** (-m / 400)), .03, .97)) }
-    if (o) { t = how(G.res); go(G.res.s === 1 ? .97 : G.res.s ? .5 : .03) }
-    h = `<h2>${t}</h2><p class="sub ${confirmFlag ? 'up' : ''}">${confirmFlag ? 'Tap the bin again to take this one down' : o ? esc(G.open || 'Untitled') : slip(V) ? `A slip. ${play(G.moves.slice(0, V - 1)).san(evals[V - 1].move)} was better` : v?.move ? `Best here is ${P.san(v.move)}${G.sans[V] ? G.sans[V] === P.san(v.move) ? ', and it was played' : `, ${P.side === G.me ? 'you' : 'they'} played ${G.sans[V]}` : ''}` : '&nbsp;'}</p>${list()}<div class="acts">${rnd1('shut', 'home', 'Close')}${rnd1('step" data-n="-1', 'left', 'Back a move', !V)}${rnd1('step" data-n="1', 'right', 'On a move', V >= G.moves.length)}<span></span>${rnd1('pgn', 'copy', 'Copy the game')}${rnd1('drop', 'bin', confirmFlag ? 'Tap again to delete' : 'Delete')}</div>`;
+    h = `<div class="top">${verdict()}</div><div class="tide">${tide()}</div>${list()}<div class="acts">${rnd1('shut', 'home', 'Close')}${rnd1('step" data-n="-1', 'left', 'Back a move', !V)}${rnd1('step" data-n="1', 'right', 'On a move', V >= G.moves.length)}<span></span>${rnd1('pgn', 'copy', 'Copy the game')}${rnd1('drop', 'bin', confirmFlag ? 'Tap again to delete' : 'Delete')}</div>`;
   } else if (G.res) {
     const slips = S.games.find(g => g.id === G.id)?.slips?.length, d = G.now - G.was, up = rank(G.now)[1] > rank(G.was)[1];
     h = `<div class="end"><div><h2>${up ? `You’re ${rank(G.now)[0]} now` : how(G.res)}</h2><p class="sub">${esc(G.open || 'Untitled')}, ${slips ? `${slips} to study` : many(Math.ceil(G.moves.length / 2), 'move')}</p></div><div><p class="big">${G.now}</p><p class="sub ${d > 0 && !G.free ? 'up' : ''}">${G.free ? 'Not rated' : d > 0 ? 'Up ' + d : d < 0 ? 'Down ' + -d : 'No change'}</p></div></div><div class="acts">${rnd1('shut', 'home', 'Home')}${btn('look', 'Look back')}${btn('new', 'Again', 'go')}</div>`;
@@ -312,7 +334,7 @@ async function weigh() { // what the engine makes of the move on screen
 async function sweep() {
   const g = G, v = V; for (let n = 0; n <= g.moves.length; n++) {
     if (evals[n] || play(g.moves.slice(0, n)).over()) continue; const r = await engine({ moves: g.moves.slice(0, n), ms: 110 }); if (G !== g || V !== v || screen !== 'look') return;
-    evals[n] = { ...r, quick: true }; [n, n + 1].forEach(k => k && $(`.moves [data-n="${k}"]`)?.classList.toggle('slip', slip(k)));
+    evals[n] = { ...r, quick: true }; [n, n + 1].forEach(k => k && $(`.moves [data-n="${k}"]`)?.classList.toggle('slip', slip(k))); const w = $('.tide'); if (w) w.innerHTML = tide();
   }
 }
 
@@ -342,7 +364,7 @@ function settings() {
   const o = $('#over'), t = (k, a, b) => `<button class="row ${S.opt[k] ? 'on' : ''}" data-a="flip" data-n="${k}" role="switch" aria-checked="${S.opt[k]}"><span class="g">${a}<small>${b}</small></span><i class="sw"></i></button>`; o.hidden = false;
   o.innerHTML = `<div style="max-width:560px"><div class="line"><h1>Settings</h1>${rnd1('close', 'home', 'Close')}</div><div class="rows"><div class="row"><span class="g">Paper</span><span class="seg">${[['auto', 'Auto'], ['light', 'Day'], ['dark', 'Night']].map(([k, n]) => `<button class="cut ${S.opt.mode === k ? 'on' : ''}" data-a="mode" data-n="${k}">${n}</button>`).join('')}</span></div><div class="row"><span class="g">Opponent<small>${S.opt.foe === 'rubato' ? 'Eases off when you struggle, pushes when you lead' : `One strength all game. You’d meet ${rank(foe())[0]}, ${VOICES[rank(foe())[0]].trait}`}${S.cur && (S.opt.foe === 'rubato') === (S.cur.bend === undefined) ? '. Starts with your next game' : ''}</small></span><span class="seg">${[['rubato', 'Rubato'], ['steady', 'Steady']].map(([k, n]) => `<button class="cut ${S.opt.foe === k ? 'on' : ''}" data-a="foe" data-n="${k}">${n}</button>`).join('')}</span></div>${t('dots', 'Show where a piece can go', 'Dots on the board')}${t('sound', 'Sound', 'Pieces on glass, and a chord at the end')}${t('talk', 'Remarks', 'Your opponent has the odd word to say')}${feels ? t('haptic', 'Haptics', ios ? 'A tap for what your finger does' : 'A tap for every move') : ''}<button class="row" data-a="news"><span class="g">What’s new<small>Version ${LOG[0][0]}. ${LOG[0][1]}</small></span>${ico('right')}</button><button class="row" data-a="wipe"><span class="g" style="color:var(--stop)">${wipe ? 'Tap again to erase everything' : 'Start over'}<small>Your rating and the whole collection</small></span></button></div><p class="sub" style="margin-top:20px">The ranks borrow Claude’s model names. Your opponent is a small chess engine inside the app, not Claude, so it works offline. Its rating was set by playing it against Stockfish, so take your number as a good estimate, not an official one.</p></div>`; snip(o);
 }
-async function copy(t) { try { await navigator.clipboard.writeText(t); $('#body .sub').textContent = 'Copied. Paste it into any chess site' } catch { $('#body .sub').textContent = 'Couldn’t copy it here' } }
+async function copy(t) { try { await navigator.clipboard.writeText(t); $('#body p.sub').textContent = 'Copied. Paste it into any chess site' } catch { $('#body p.sub').textContent = 'Couldn’t copy it here' } }
 const A = {
   first(n) { S.elo = S.best = +n; save(); start(0) }, new() { start() }, resume() { load(S.cur); show('play'); turn() }, set() { wipe = false; settings() }, news, hang() { hung = 12; hang() }, more() { hung += 24; hang() }, close() { $('#over').hidden = true },
   study() { studies(); readGames() }, begin, slip(id) { const x = allSlips().find(x => x.id === id); x && sit([x]) }, idea(k) { const n = IDEAS[k].map((_, i) => i), u = n.filter(i => !(notes().ideas[k] || []).includes(i)); sit((u.length ? u : n).slice(0, 5).map(i => lesson(k, i))) }, clue, reveal, retry, next,
