@@ -12,6 +12,8 @@ On an iPhone, open that in Safari, tap Share, then Add to Home Screen. It gets i
 | `worker.js` | Runs the engine off the main thread |
 | `openings.js` | Opening names, which the opponent also plays from |
 | `news.js` | The version and what changed. Add an entry at the top for each release |
+| `voices.js` | Who your opponents are |
+| `talk.js` | What your opponent says, and when |
 | `haptics.js` | Taps you can feel |
 | `wash.js` | The marbled paper behind everything |
 | `app.js`, `style.css` | Everything you see |

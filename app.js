@@ -5,7 +5,7 @@ const clamp = (x, a, b) => Math.min(b, Math.max(a, x)), still = matchMedia('(pre
 
 /* ---------- what's kept ---------- */
 const KEY = 'etude1';
-let S = { elo: 0, best: 0, hist: [], games: [], cur: null, next: 0, opt: { mode: 'auto', sound: true, dots: true, foe: 'rubato', haptic: true } };
+let S = { elo: 0, best: 0, hist: [], games: [], cur: null, next: 0, opt: { mode: 'auto', sound: true, dots: true, foe: 'rubato', haptic: true, talk: true } };
 try { const o = JSON.parse(localStorage.getItem(KEY)); if (o?.opt) S = { ...S, ...o, opt: { ...S.opt, ...o.opt } } } catch { }
 const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)) } catch { } };
 
@@ -42,9 +42,9 @@ function opening(ms) {
   if (!names) { names = new Map(); for (const l of OPENINGS.split('\n')) { const [n, t] = l.split('|'), P = new Pos(); for (const s of t.split(' ')) P.make(P.find(s)); names.set(P.key(), names.get(P.key()) || n.replace(/'/g, '’')) } }
   const P = new Pos(); let n = ''; for (const m of ms.slice(0, 24)) { P.make(m); n = names.get(P.key()) || n } return n;
 }
-const book = ms => { // the next move of an opening that starts like this
-  const P = play(ms), out = []; for (const l of OPENINGS.split('\n')) { const t = l.split('|')[1].split(' '); if (t.length <= ms.length || !G.sans.every((s, i) => s === t[i])) continue; out.push(t[ms.length]) }
-  return out.length ? P.find(out[Math.random() * out.length | 0]) : 0;
+const book = ms => { // the next move of an opening that starts like this, more often than not one they're fond of
+  const P = play(ms), out = [], dear = [], likes = VOICES[called(G)]?.likes; for (const l of OPENINGS.split('\n')) { const [n, k] = l.split('|'), t = k.split(' '); if (t.length <= ms.length || !G.sans.every((s, i) => s === t[i])) continue; out.push(t[ms.length]); if (likes?.test(n)) dear.push(t[ms.length]) }
+  const from = dear.length && Math.random() < .65 ? dear : out; return from.length ? P.find(from[Math.random() * from.length | 0]) : 0;
 };
 
 /* ---------- sound ---------- */
@@ -129,13 +129,13 @@ function land(m, p, got, check) {
 const live = () => screen === 'play' && !G.res;
 
 function start(me) {
-  quit(); const m = me ?? S.next; S.next = m ^ 1; S.cur = { id: Date.now(), date: Date.now(), me: m, bot: foe(), moves: [], free: false, ...(S.opt.foe === 'rubato' ? { bend: 0, at: [] } : {}) }; save(); load(S.cur); show('play'); deal(); setTimeout(turn, still.matches ? 0 : G.me ? 420 : 0);
+  quit(); const m = me ?? S.next; S.next = m ^ 1; S.cur = { id: Date.now(), date: Date.now(), me: m, bot: foe(), moves: [], free: false, ...(S.opt.foe === 'rubato' ? { bend: 0, at: [] } : {}) }; save(); load(S.cur); if (!G.me) greet(); show('play'); deal(); setTimeout(turn, still.matches ? 0 : G.me ? 420 : 0);
 }
 const keep = () => { if (S.cur) { S.cur.moves = [...G.moves]; S.cur.free = G.free; if (G.at) { S.cur.bend = G.bend; S.cur.at = [...G.at] } save() } };
 async function turn() {
   if (!live()) return; const o = G.pos.over(); if (o) return finish(o);
   if (G.pos.side === G.me) {
-    busy = false; if (!pre) return panel();
+    busy = false; G.since = performance.now(); if (!pre) return panel();
     // The premove goes ahead if it's legal now, a moment later so you see what they played. A pawn becomes a queen
     const g = G, n = G.moves.length, q = pre, m = G.pos.legal().find(m => from(m) === q.f && to(m) === q.t && (!promo(m) || promo(m) === 5));
     if (!m) { pre = null; paint(); panel(); return shake(q.f) }
@@ -144,22 +144,24 @@ async function turn() {
   }
   busy = true; panel(); const g = G, t0 = performance.now(), n = G.moves.length, b = n < 10 && Math.random() < (G.bot < 700 ? .5 : .95) && book(G.moves);
   const a = b ? { move: b } : await engine({ moves: G.moves, elo: G.bot, bend: G.bend }), m = a.move; await new Promise(r => setTimeout(r, Math.max(0, 480 + Math.random() * 350 - (performance.now() - t0))));
-  if (G !== g || G.moves.length !== n || !live()) return; busy = false; if (a.at) { G.bend = a.bend; G.at.push(Math.round(a.at)) } move(m);
+  if (G !== g || G.moves.length !== n || !live()) return; busy = false; if (a.at) { G.bend = a.bend; G.at.push(Math.round(a.at)) } remark(m, a.lead); move(m);
 }
 function move(m) {
+  // What they say goes up as their piece comes down
+  if (G.pos.side === G.me) G.took = performance.now() - G.since; else if (G.after) { const s = G.after; G.after = null; G.moves.push(m); say(s); G.moves.pop() }
   const got = G.pos.b[to(m)] || (G.pos.b[from(m)] & 7) === 1 && (from(m) & 7) !== (to(m) & 7), piece = G.pos.b[from(m)], follow = V === G.moves.length; G.legal = null; G.sans.push(G.pos.san(m)); G.moves.push(m); G.pos.make(m); if (follow) V = G.moves.length; hint = 0; confirmFlag = false; G.open = opening(G.moves); keep();
   // A piece you've picked up during their move stays in your hand, unless they took it
   if (G.pos.side !== G.me || sel >= 0 && G.pos.b[sel] >> 3 !== G.me || sel >= 0 && !G.pos.b[sel]) { sel = -1; drag = null }
   $('#say').textContent = (G.pos.side === G.me ? 'They play ' : 'You play ') + G.sans.at(-1); feel(got ? 22 : 12); land(m, piece, got, G.pos.check()); paint(); turn();
 }
 function finish(o) {
-  const s = o.w === 2 ? .5 : o.w === G.me ? 1 : 0, was = S.elo; G.res = { s, how: o.how }; G.was = was; G.bot = level(G); busy = false; sel = -1; drag = null; if (pre) pre = null; paint();
+  const s = o.w === 2 ? .5 : o.w === G.me ? 1 : 0, was = S.elo; G.res = { s, how: o.how }; G.was = was; G.bot = level(G); busy = false; sel = -1; drag = null; if (pre) pre = null; farewell(); paint();
   if (!G.free) { S.elo = Math.max(100, S.elo + gain(was, G.bot, s)); S.best = Math.max(S.best, S.elo); S.hist.push({ s, e: S.elo }) }
   G.now = S.elo; S.games.unshift({ id: G.id, date: Date.now(), me: G.me, bot: G.bot, moves: G.moves, free: G.free, res: G.res, was, now: S.elo, ...(G.at ? { bend: 0 } : {}) }); S.games.length = Math.min(S.games.length, 300); S.cur = null; save();
   go(climb(was), 0); panel(); setTimeout(() => go(climb(S.elo), 1300), 500); setTimeout(() => G.res && ENDS[s](), 520); feel([14, 60, 14, 60, 30]); if (s === 1) { const p = middle(G.pos.king[G.me ^ 1]); setTimeout(() => screen === 'play' && G.res && window.marbling?.bloom(...p), 450) }
 }
-function back() { quit(); busy = false; pre = null; G.free = true; let n = G.pos.side === G.me ? 2 : 1; while (n-- && G.moves.length) G.moves.pop(); name(); V = G.moves.length; hint = 0; sel = -1; keep(); tap(); paint(); turn() }
-async function help() { if (!live() || busy || G.pos.side !== G.me) return; V = G.moves.length; G.free = true; keep(); const g = G, n = G.moves.length; hint = -1; panel(); const r = await engine({ moves: G.moves, ms: 700 }); if (G === g && G.moves.length === n) { hint = r.move; paint(); panel() } }
+function back() { quit(); busy = false; pre = null; G.free = true; G.undone = true; G.remark = G.lead = null; G.lead = undefined; let n = G.pos.side === G.me ? 2 : 1; while (n-- && G.moves.length) G.moves.pop(); name(); V = G.moves.length; hint = 0; sel = -1; keep(); tap(); paint(); turn() }
+async function help() { if (!live() || busy || G.pos.side !== G.me) return; V = G.moves.length; G.free = G.helped = true; keep(); const g = G, n = G.moves.length; hint = -1; panel(); const r = await engine({ moves: G.moves, ms: 700 }); if (G === g && G.moves.length === n) { hint = r.move; paint(); panel() } }
 
 /* ---------- drawing the board ---------- */
 function board() {
@@ -214,7 +216,7 @@ function people(P) {
   const n = [0, 1].map(() => [0, 8, 2, 2, 2, 1, 1]); let sum = 0; P.b.forEach((p, s) => { if (p && !(s & 136)) { n[p >> 3][p & 7]--; sum += (p >> 3 ? -1 : 1) * [0, 1, 3, 3, 5, 9, 0][p & 7] } }); if (G.me) sum = -sum;
   // More than two of a kind shows as one and a number
   const took = c => { let h = ''; for (const k of [5, 4, 3, 2, 1]) { const m = n[c ^ 1][k]; for (let i = 0; i < (m > 2 ? 1 : m); i++) h += use((c ^ 1) << 3 | k).replace('class="', `class="${i ? '' : 'n '}`); if (m > 2) h += `<small>${m}</small>` } const d = c === G.me ? sum : -sum; return h || d > 0 ? `<span class="took">${h}${d > 0 ? `<i>+${d}</i>` : ''}</span>` : '' };
-  const mine = P.side === G.me, on = !G.res && !P.over(); $('#them').classList.toggle('on', on && !mine); $('#us').classList.toggle('on', on && mine); $('#them').ariaLabel = on && !mine ? 'Their move' : null; $('#us').ariaLabel = on && mine ? 'Your move' : null; $('#them').innerHTML = `<b>${called(G)}</b><span class="elo">${G.res && G.at?.length ? '<small>played at</small> ' : ''}${G.bot}</span>${took(G.me ^ 1)}`; $('#us').innerHTML = `<b>You</b><span class="elo">${G.free && !G.res ? 'Not rated' : G.res ? G.was : S.elo}</span>${took(G.me)}`; sheet();
+  const mine = P.side === G.me, on = !G.res && !P.over(); $('#them').classList.toggle('on', on && !mine); $('#us').classList.toggle('on', on && mine); $('#them').ariaLabel = on && !mine ? 'Their move' : null; $('#us').ariaLabel = on && mine ? 'Your move' : null; const r = screen === 'play' && G.remark && V === G.moves.length && G.moves.length - G.remark.n < 2 ? G.remark : 0; $('#them').classList.toggle('says', !!r); $('#them').innerHTML = `<b>${called(G)}</b><q class="said${r && performance.now() - r.t < 500 ? ' new' : ''}">${r ? esc(r.s) : ''}</q><span class="elo">${G.res && G.at?.length ? '<small>played at</small> ' : ''}${G.bot}</span>${took(G.me ^ 1)}`; $('#us').innerHTML = `<b>You</b><span class="elo">${G.free && !G.res ? 'Not rated' : G.res ? G.was : S.elo}</span>${took(G.me)}`; sheet();
 }
 
 /* ---------- touching the board ---------- */
@@ -331,7 +333,7 @@ function news() {
 let wipe = false;
 function settings() {
   const o = $('#over'), t = (k, a, b) => `<button class="row ${S.opt[k] ? 'on' : ''}" data-a="flip" data-n="${k}" role="switch" aria-checked="${S.opt[k]}"><span class="g">${a}<small>${b}</small></span><i class="sw"></i></button>`; o.hidden = false;
-  o.innerHTML = `<div style="max-width:560px"><div class="line"><h1>Settings</h1>${rnd1('close', 'home', 'Close')}</div><div class="rows"><div class="row"><span class="g">Paper</span><span class="seg">${[['auto', 'Auto'], ['light', 'Day'], ['dark', 'Night']].map(([k, n]) => `<button class="cut ${S.opt.mode === k ? 'on' : ''}" data-a="mode" data-n="${k}">${n}</button>`).join('')}</span></div><div class="row"><span class="g">Opponent<small>${S.opt.foe === 'rubato' ? 'Eases off when you struggle, pushes when you lead' : 'One strength from first move to last'}${S.cur && (S.opt.foe === 'rubato') === (S.cur.bend === undefined) ? '. Starts with your next game' : ''}</small></span><span class="seg">${[['rubato', 'Rubato'], ['steady', 'Steady']].map(([k, n]) => `<button class="cut ${S.opt.foe === k ? 'on' : ''}" data-a="foe" data-n="${k}">${n}</button>`).join('')}</span></div>${t('dots', 'Show where a piece can go', 'Dots on the board')}${t('sound', 'Sound', 'Pieces on glass, and a chord at the end')}${feels ? t('haptic', 'Haptics', ios ? 'A tap for what your finger does' : 'A tap for every move') : ''}<button class="row" data-a="news"><span class="g">What’s new<small>Version ${LOG[0][0]}. ${LOG[0][1]}</small></span>${ico('right')}</button><button class="row" data-a="wipe"><span class="g" style="color:var(--stop)">${wipe ? 'Tap again to erase everything' : 'Start over'}<small>Your rating and the whole collection</small></span></button></div><p class="sub" style="margin-top:20px">The ranks borrow Claude’s model names. Your opponent is a small chess engine inside the app, not Claude, so it works offline. Its rating was set by playing it against Stockfish, so take your number as a good estimate, not an official one.</p></div>`; snip(o);
+  o.innerHTML = `<div style="max-width:560px"><div class="line"><h1>Settings</h1>${rnd1('close', 'home', 'Close')}</div><div class="rows"><div class="row"><span class="g">Paper</span><span class="seg">${[['auto', 'Auto'], ['light', 'Day'], ['dark', 'Night']].map(([k, n]) => `<button class="cut ${S.opt.mode === k ? 'on' : ''}" data-a="mode" data-n="${k}">${n}</button>`).join('')}</span></div><div class="row"><span class="g">Opponent<small>${S.opt.foe === 'rubato' ? 'Eases off when you struggle, pushes when you lead' : `One strength all game. You’d meet ${rank(foe())[0]}, ${VOICES[rank(foe())[0]].trait}`}${S.cur && (S.opt.foe === 'rubato') === (S.cur.bend === undefined) ? '. Starts with your next game' : ''}</small></span><span class="seg">${[['rubato', 'Rubato'], ['steady', 'Steady']].map(([k, n]) => `<button class="cut ${S.opt.foe === k ? 'on' : ''}" data-a="foe" data-n="${k}">${n}</button>`).join('')}</span></div>${t('dots', 'Show where a piece can go', 'Dots on the board')}${t('sound', 'Sound', 'Pieces on glass, and a chord at the end')}${t('talk', 'Remarks', 'Your opponent has the odd word to say')}${feels ? t('haptic', 'Haptics', ios ? 'A tap for what your finger does' : 'A tap for every move') : ''}<button class="row" data-a="news"><span class="g">What’s new<small>Version ${LOG[0][0]}. ${LOG[0][1]}</small></span>${ico('right')}</button><button class="row" data-a="wipe"><span class="g" style="color:var(--stop)">${wipe ? 'Tap again to erase everything' : 'Start over'}<small>Your rating and the whole collection</small></span></button></div><p class="sub" style="margin-top:20px">The ranks borrow Claude’s model names. Your opponent is a small chess engine inside the app, not Claude, so it works offline. Its rating was set by playing it against Stockfish, so take your number as a good estimate, not an official one.</p></div>`; snip(o);
 }
 async function copy(t) { try { await navigator.clipboard.writeText(t); $('#body .sub').textContent = 'Copied. Paste it into any chess site' } catch { $('#body .sub').textContent = 'Couldn’t copy it here' } }
 const A = {

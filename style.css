@@ -122,6 +122,11 @@ background:linear-gradient(155deg,light-dark(#fff6,#fff2) 0,#fff0 34% 72%,light-
 .live #body,.look #body{min-height:0;display:flex;flex-direction:column}
 .live #bar,.look #bar{margin:2px 0 10px;flex:none}.live .acts,.look .acts{margin-top:8px}.acts>span{flex:1}.acts:not(:has(button)){display:none}
 .look:not([data-moves=all]) .moves,[data-lay=stack] .roomy{display:none}
+/* what they say, beside their name. In a column it has a place of its own, always there, so nothing jumps */
+.said{quotes:none;flex:1 1 0;min-width:0;white-space:normal;text-wrap:balance;font-style:italic;font-size:15.5px;line-height:17px;color:var(--ink)}.said:empty{display:none}.said::before,.said::after{content:none}
+.said.new{animation:said .5s var(--ease) .2s backwards}@keyframes said{from{opacity:0;transform:translateX(-6px)}}
+[data-size=small] .said{font-size:14px;line-height:14.5px}[data-size=small] .says .took{display:none}[data-size=small] .says .elo{order:2}
+[data-lay=side] .said{display:block;order:2;flex:none;width:100%;min-height:51px;margin-top:4px}[data-lay=side] .who .took{order:3}[data-lay=side] #them{align-content:flex-start}
 /* standing up, your card swaps your name for what it has to say */
 [data-lay=stack]:is(.done,.asking,.look) #us{display:none}
 [data-size=big] .who{flex-wrap:wrap;gap:2px 10px}[data-size=big] .who b{font-size:21px}[data-size=big] .elo{margin-left:auto;font-size:18px}[data-size=big] .took{width:100%;margin:0 0 0 -4px;font-size:16px}[data-size=big] .took svg{width:var(--took);height:var(--took);margin-left:calc(var(--took)*-.45)}[data-size=big] .took svg.n{margin-left:0}

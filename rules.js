@@ -263,6 +263,6 @@ function rubato(P, base, bend = 0) {
   // It builds while the game leans one way, and lets go when the game is even or already yours
   bend = lead > 600 ? bend * .5 : Math.abs(lead) < 50 ? bend * .9 : Math.max(-RUBATO, Math.min(RUBATO * .6, bend + 130 * Math.tanh(lead / 200)));
   const at = Math.min(RUNGS.at(-1).elo, Math.max(RUNGS[0].elo, base + bend));
-  return { ...reply(P, at), bend, at };
+  return { ...reply(P, at), bend, at, lead };
 }
 if (typeof module !== 'undefined') module.exports = { rubato, Pos, think, reply, rung, RUNGS, evaluate, sqName, from, to, promo };
