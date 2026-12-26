@@ -1,5 +1,5 @@
 // The table: sheets of paper in nearly one tone, marbled and drifting too slowly to catch your eye. One edge is clay.
-// It draws 20 times a second at most, stops when you can't see it, and holds still if you've asked for less motion.
+// It draws 13 times a second at most, which is plenty for something this slow, stops when you can't see it, and holds still if you've asked for less motion.
 (() => {
   const box = document.querySelector('#wash'), c = box.firstElementChild, calm = matchMedia('(prefers-reduced-motion:reduce)'), night = matchMedia('(prefers-color-scheme:dark)');
   const V = `#version 300 es
@@ -69,7 +69,7 @@ void main(){
   // Too slow to draw? Then it's a still picture
   let looks = 0, slow = false, late = 0, again = 0; const time = () => { const a = performance.now(); draw(); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(4)); if (++looks > 2 && performance.now() - a > 25 && ++late > 2) slow = true };
   function step(now) { frame = 0; if (!seen()) { last = 0; return } if (!calm.matches && !slow) t += Math.min(now - (last || now), 100) / 1000 * .07; last = now; looks < 6 ? time() : draw(); // Safari can hold back the last frame drawn, so a still picture is drawn a few times over
-    if (!calm.matches && !slow || again-- > 0) now < busy && moving() ? frame = requestAnimationFrame(step) : wait = setTimeout(() => frame = requestAnimationFrame(step), 45) }
+    if (!calm.matches && !slow || again-- > 0) now < busy && moving() ? frame = requestAnimationFrame(step) : wait = setTimeout(() => frame = requestAnimationFrame(step), 70) }
   const wake = () => { again = 3; clearTimeout(wait); if (gl && !frame) frame = requestAnimationFrame(step) };
   c.addEventListener('webglcontextlost', e => { e.preventDefault(); c.style.opacity = 0 }); c.addEventListener('webglcontextrestored', () => { make(); wake() });
   document.addEventListener('visibilitychange', wake); calm.addEventListener('change', wake); night.addEventListener('change', wake); addEventListener('resize', () => { draw(); wake() });

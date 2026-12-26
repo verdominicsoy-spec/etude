@@ -28,7 +28,7 @@ const{hapticDrag,hapticTrigger}=(()=>{function e(){return typeof navigator>`u`?!
 const ios = /iPad|iPhone|iPod/.test(navigator.userAgent) || navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1, feels = ios || !!navigator.vibrate && matchMedia('(pointer:coarse)').matches;
 let grip = null, felt = false, due = 0;
 // Something under the finger just happened. Android gets a strength in ms, an iPhone has the one tap
-function feel(ms) { if (!S.opt.haptic || !feels) return; felt = true; if (ios) grip?.trigger(); else try { navigator.vibrate(ms) } catch { } }
+function feel(ms) { if (!S.opt.haptic || !feels) return; felt = true; try { ios ? grip?.trigger() : navigator.vibrate(ms) } catch { } }
 // An iPhone's tap comes at the very end of a press, and only if the button is still there. So what the button does waits for it
 function pressed(f) { if (ios && S.opt.haptic) setTimeout(f); else { if (!ios) feel(8); f() } }
 // The board is made afresh for each game

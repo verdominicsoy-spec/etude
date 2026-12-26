@@ -27,10 +27,14 @@ let worker, ask = new Map(), qid = 0;
 function boot() {
   try { worker = new Worker('worker.js'); worker.onmessage = ({ data: d }) => { ask.get(d.id)?.(d); ask.delete(d.id) }; worker.onerror = e => { e.preventDefault?.(); worker = null; for (const [, f] of ask) f.again?.(); } } catch { worker = null }
 }
+// For the trimmings. If a remark or a ripple ever goes wrong, the game carries on without it
+const spare = f => { try { return f() } catch (e) { console.warn(e) } };
 function engine(q) {
   return new Promise(done => {
     const id = ++qid; const here = () => setTimeout(() => { if (!ask.has(id)) return; const P = play(q.moves), t = q.elo === undefined ? think(P, Math.min(q.ms, 250)) : q.bend === undefined ? reply(P, Math.min(q.elo, 1700)) : rubato(P, Math.min(q.elo, 1400), q.bend); ask.delete(id); done({ bend: t.bend, at: t.at, move: t.move, score: P.side ? -t.score : t.score }) }, 60);
-    done.again = here; ask.set(id, done); worker ? worker.postMessage({ ...q, id }) : here();
+    done.again = here; ask.set(id, done); if (!worker) return here(); worker.postMessage({ ...q, id });
+    // A phone can put the engine down while you're in another app. Too long without a word and it's started again, and after that the page thinks for itself
+    const wait = (q.ms || 0) + 10000; setTimeout(() => { if (!ask.has(id)) return; worker?.terminate(); boot(); if (!worker) return here(); worker.postMessage({ ...q, id }); setTimeout(here, wait) }, wait);
   });
 }
 const quit = () => { if (ask.size) { worker?.terminate(); ask.clear(); boot() } };
@@ -129,7 +133,7 @@ function land(m, p, got, check) {
 const live = () => screen === 'play' && !G.res;
 
 function start(me) {
-  quit(); const m = me ?? S.next; S.next = m ^ 1; S.cur = { id: Date.now(), date: Date.now(), me: m, bot: foe(), moves: [], free: false, ...(S.opt.foe === 'rubato' ? { bend: 0, at: [] } : {}) }; save(); load(S.cur); if (!G.me) greet(); show('play'); deal(); setTimeout(turn, still.matches ? 0 : G.me ? 420 : 0);
+  quit(); const m = me ?? S.next; S.next = m ^ 1; S.cur = { id: Date.now(), date: Date.now(), me: m, bot: foe(), moves: [], free: false, ...(S.opt.foe === 'rubato' ? { bend: 0, at: [] } : {}) }; save(); load(S.cur); if (!G.me) spare(greet); show('play'); deal(); setTimeout(turn, still.matches ? 0 : G.me ? 420 : 0);
 }
 const keep = () => { if (S.cur) { S.cur.moves = [...G.moves]; S.cur.free = G.free; if (G.at) { S.cur.bend = G.bend; S.cur.at = [...G.at] } save() } };
 async function turn() {
@@ -144,7 +148,7 @@ async function turn() {
   }
   busy = true; panel(); const g = G, t0 = performance.now(), n = G.moves.length, b = n < 10 && Math.random() < (G.bot < 700 ? .5 : .95) && book(G.moves);
   const a = b ? { move: b } : await engine({ moves: G.moves, elo: G.bot, bend: G.bend }), m = a.move; await new Promise(r => setTimeout(r, Math.max(0, 480 + Math.random() * 350 - (performance.now() - t0))));
-  if (G !== g || G.moves.length !== n || !live()) return; busy = false; if (a.at) { G.bend = a.bend; G.at.push(Math.round(a.at)) } remark(m, a.lead); move(m);
+  if (G !== g || G.moves.length !== n || !live()) return; busy = false; if (a.at) { G.bend = a.bend; G.at.push(Math.round(a.at)) } spare(() => remark(m, a.lead)); move(m);
 }
 function move(m) {
   // What they say goes up as their piece comes down
@@ -155,7 +159,7 @@ function move(m) {
   $('#say').textContent = (G.pos.side === G.me ? 'They play ' : 'You play ') + G.sans.at(-1); feel(got ? 22 : 12); land(m, piece, got, G.pos.check()); paint(); turn();
 }
 function finish(o) {
-  const s = o.w === 2 ? .5 : o.w === G.me ? 1 : 0, was = S.elo; G.res = { s, how: o.how }; G.was = was; G.bot = level(G); busy = false; sel = -1; drag = null; if (pre) pre = null; farewell(); paint();
+  const s = o.w === 2 ? .5 : o.w === G.me ? 1 : 0, was = S.elo; G.res = { s, how: o.how }; G.was = was; G.bot = level(G); busy = false; sel = -1; drag = null; if (pre) pre = null; spare(farewell); paint();
   if (!G.free) { S.elo = Math.max(100, S.elo + gain(was, G.bot, s)); S.best = Math.max(S.best, S.elo); S.hist.push({ s, e: S.elo }) }
   G.now = S.elo; S.games.unshift({ id: G.id, date: Date.now(), me: G.me, bot: G.bot, moves: G.moves, free: G.free, res: G.res, was, now: S.elo, ...(G.at ? { bend: 0 } : {}) }); S.games.length = Math.min(S.games.length, 300); S.cur = null; save();
   go(climb(was), 0); panel(); setTimeout(() => go(climb(S.elo), 1300), 500); setTimeout(() => G.res && ENDS[s](), 520); feel([14, 60, 14, 60, 30]); if (s === 1) { const p = middle(G.pos.king[G.me ^ 1]); setTimeout(() => screen === 'play' && G.res && window.marbling?.bloom(...p), 450) }
@@ -166,7 +170,7 @@ async function help() { if (!live() || busy || G.pos.side !== G.me) return; V = 
 /* ---------- drawing the board ---------- */
 function board() {
   $('#wall').innerHTML = `<div id="board" role="img"><div id="face">${Array.from({ length: 8 }, (_, i) => `<span style="right:4px;top:calc(${i * 12.5}% + 4px)">${G.me ? i + 1 : 8 - i}</span><span style="left:calc(${i * 12.5}% + 3px);top:calc(87.5% + 2px)">${FILES[G.me ? 7 - i : i]}</span>`).join('')}</div><svg id="rim" aria-hidden="true"><path/></svg><div id="marks"></div><div id="men"></div></div>`;
-  pcs = []; const b = $('#board'); trim.observe(b); lay(); snipOne(b); gripBoard();
+  pcs = []; const b = $('#board'); trim.observe(b); lay(); snipOne(b); spare(gripBoard);
   b.addEventListener('pointerdown', down); b.addEventListener('pointermove', shift); b.addEventListener('pointerup', lift); b.addEventListener('pointercancel', () => { drag = null; paint() }); paint();
 }
 // Who gets which part of the screen. iPhone Duo keeps its clock and battery in a column down one side, with the buttons hung under them.
@@ -317,7 +321,7 @@ function floor() {
   return h;
 }
 function show(s) {
-  screen = s; confirmFlag = false; if (!(s === 'play' && G.res)) window.marbling?.clear(); document.body.className = s === 'home' ? 'home' : s === 'play' ? 'live' : 'look';
+  screen = s; confirmFlag = false; if (!(s === 'play' && G.res)) spare(() => window.marbling?.clear()); document.body.className = s === 'home' ? 'home' : s === 'play' ? 'live' : 'look';
   if (s === 'home') $('#wall').innerHTML = `<div id="poster"><svg class="art" viewBox="50 150 290 230" preserveAspectRatio="xMidYMid meet" aria-hidden="true">${floor()}<g class="b" transform="translate(76 152) rotate(-2 90 90) scale(1.9)"><use href="#p6" width="100" height="100"/></g><g class="clay" transform="translate(236 252) rotate(4 40 40) scale(.8)"><use href="#p1" width="100" height="100"/></g></svg><i style="position:absolute;inset:0;background:var(--grain) 0 0/85px"></i><div><h1>Étude</h1><p>Chess that keeps up with you</p><button id="ver" data-a="news">Version ${LOG[0][0]}. ${LOG[0][1]}${ico('right')}</button></div></div>`;
   else board(); panel(); sheet();
 }
@@ -356,4 +360,6 @@ function shape() { document.documentElement.classList.toggle('short', matchMedia
 const papers = new ResizeObserver(() => requestAnimationFrame(sheet)); document.querySelectorAll('.paper').forEach(e => papers.observe(e)); const fits = new ResizeObserver(() => requestAnimationFrame(shape)); fits.observe($('#app')); fits.observe($('#probe'), { box: 'border-box' }); addEventListener('resize', shape); addEventListener('scroll', () => scrollY && scrollTo(0, 0));
 boot(); paper(); show('home'); shape();
 // On its own site it's an app that works offline. Inside Claude there's nothing to install.
+// Asks for your rating and games to be kept when space runs low
+if (matchMedia('(display-mode:standalone)').matches) navigator.storage?.persist?.().catch(() => { });
 if ('serviceWorker' in navigator && /github\.io$/.test(location.hostname)) navigator.serviceWorker.register('sw.js');
