@@ -38,7 +38,7 @@ function engine(q) {
   });
 }
 const quit = () => { if (ask.size) { worker?.terminate(); ask.clear(); boot() } };
-const play = ms => { const P = new Pos(); for (const m of ms) P.make(m); return P };
+const play = (ms, fen) => { const P = new Pos(fen); for (const m of ms) P.make(m); return P };
 
 /* ---------- openings ---------- */
 let names;
@@ -121,7 +121,7 @@ let screen = 'home', G = null, V = 0, pcs = [], sel = -1, drag = null, hint = 0,
 const use = p => `<svg viewBox="0 0 100 100" class="${p >> 3 ? 'b' : 'w'}" aria-hidden="true"><use href="#p${p & 7}"/></svg>`;
 const xy = s => { const f = s & 7, r = s >> 4; return G.me ? [7 - f, r] : [f, 7 - r] }, place = s => { const [x, y] = xy(s); return `translate(${x * 100}%,${y * 100}%)` };
 function load(g, v) { G = { ...g, moves: [...g.moves], ...(g.at ? { at: [...g.at] } : {}) }; name(); V = v ?? G.moves.length; sel = -1; pre = drag = null; hint = 0; evals = []; pcs = [] }
-function name() { G.legal = null; const P = new Pos(); G.sans = G.moves.map(m => { const s = P.san(m); P.make(m); return s }); G.pos = P; G.open = opening(G.moves) }
+function name() { G.legal = null; const P = new Pos(G.fen); G.sans = G.moves.map(m => { const s = P.san(m); P.make(m); return s }); G.pos = P; G.open = G.fen ? '' : opening(G.moves) }
 // Pieces land on the glass and the paper underneath feels it
 const middle = s => { const r = $('#board')?.getBoundingClientRect(), [x, y] = xy(s); return r && [r.left + (x + .5) * r.width / 8, r.top + (y + .5) * r.width / 8] };
 // A piece you carried is already there. Otherwise it's in the air for a while, longer the further it goes
@@ -130,7 +130,7 @@ function land(m, p, got, check) {
   const g = G, ms = carried ? 0 : flight(from(m), to(m)) * .82; carried = false;
   setTimeout(() => { if (G !== g) return; put(p, got); if (check) sound((a, o, t) => piano(a, o, t + .05, 880, .06)); const at = middle(to(m)); at && window.marbling?.ripple(...at, got ? 1.7 : 1) }, ms);
 }
-const live = () => screen === 'play' && !G.res;
+const live = () => screen === 'play' ? !G.res : screen === 'study' && desk?.state === 'ask';
 
 function start(me) {
   quit(); const m = me ?? S.next; S.next = m ^ 1; S.cur = { id: Date.now(), date: Date.now(), me: m, bot: foe(), moves: [], free: false, ...(S.opt.foe === 'rubato' ? { bend: 0, at: [] } : {}) }; save(); load(S.cur); if (!G.me) spare(greet); show('play'); deal(); setTimeout(turn, still.matches ? 0 : G.me ? 420 : 0);
@@ -151,6 +151,7 @@ async function turn() {
   if (G !== g || G.moves.length !== n || !live()) return; busy = false; if (a.at) { G.bend = a.bend; G.at.push(Math.round(a.at)) } spare(() => remark(m, a.lead)); move(m);
 }
 function move(m) {
+  if (screen === 'study') return answer(m);
   // What they say goes up as their piece comes down
   if (G.pos.side === G.me) G.took = performance.now() - G.since; else if (G.after) { const s = G.after; G.after = null; G.moves.push(m); say(s); G.moves.pop() }
   const got = G.pos.b[to(m)] || (G.pos.b[from(m)] & 7) === 1 && (from(m) & 7) !== (to(m) & 7), piece = G.pos.b[from(m)], follow = V === G.moves.length; G.legal = null; G.sans.push(G.pos.san(m)); G.moves.push(m); G.pos.make(m); if (follow) V = G.moves.length; hint = 0; confirmFlag = false; G.open = opening(G.moves); keep();
@@ -162,7 +163,7 @@ function finish(o) {
   const s = o.w === 2 ? .5 : o.w === G.me ? 1 : 0, was = S.elo; G.res = { s, how: o.how }; G.was = was; G.bot = level(G); busy = false; sel = -1; drag = null; if (pre) pre = null; spare(farewell); paint();
   if (!G.free) { S.elo = Math.max(100, S.elo + gain(was, G.bot, s)); S.best = Math.max(S.best, S.elo); S.hist.push({ s, e: S.elo }) }
   G.now = S.elo; S.games.unshift({ id: G.id, date: Date.now(), me: G.me, bot: G.bot, moves: G.moves, free: G.free, res: G.res, was, now: S.elo, ...(G.at ? { bend: 0 } : {}) }); S.games.length = Math.min(S.games.length, 300); S.cur = null; save();
-  go(climb(was), 0); panel(); setTimeout(() => go(climb(S.elo), 1300), 500); setTimeout(() => G.res && ENDS[s](), 520); feel([14, 60, 14, 60, 30]); if (s === 1) { const p = middle(G.pos.king[G.me ^ 1]); setTimeout(() => screen === 'play' && G.res && window.marbling?.bloom(...p), 450) }
+  go(climb(was), 0); panel(); setTimeout(() => go(climb(S.elo), 1300), 500); setTimeout(() => G.res && ENDS[s](), 520); setTimeout(readGames, 2600); feel([14, 60, 14, 60, 30]); if (s === 1) { const p = middle(G.pos.king[G.me ^ 1]); setTimeout(() => screen === 'play' && G.res && window.marbling?.bloom(...p), 450) }
 }
 function back() { quit(); busy = false; pre = null; G.free = true; G.undone = true; G.remark = G.lead = null; G.lead = undefined; let n = G.pos.side === G.me ? 2 : 1; while (n-- && G.moves.length) G.moves.pop(); name(); V = G.moves.length; hint = 0; sel = -1; keep(); tap(); paint(); turn() }
 async function help() { if (!live() || busy || G.pos.side !== G.me) return; V = G.moves.length; G.free = G.helped = true; keep(); const g = G, n = G.moves.length; hint = -1; panel(); const r = await engine({ moves: G.moves, ms: 700 }); if (G === g && G.moves.length === n) { hint = r.move; paint(); panel() } }
@@ -201,7 +202,7 @@ function deal() {
 }
 function paint() {
   $('#pick')?.remove();
-  if (screen === 'home' || !$('#board')) return; const P = V === G.moves.length ? G.pos : play(G.moves.slice(0, V)), men = $('#men'), left = new Map(), old = [...pcs]; G.view = P;
+  if (screen === 'home' || !$('#board')) return; const P = V === G.moves.length ? G.pos : play(G.moves.slice(0, V), G.fen), men = $('#men'), left = new Map(), old = [...pcs]; G.view = P;
   for (let s = 0; s < 120; s++) if (!(s & 136) && P.b[s]) left.set(s, P.b[s]);
   const kept = [], take = f => { for (const [s, p] of [...left]) { const i = old.findIndex(o => f(o, s, p)); if (i < 0) continue; const o = old.splice(i, 1)[0]; o.was = o.s; o.s = s; kept.push(o); left.delete(s) } };
   const lost = P.check() && !P.legal().length, last = V && G.moves[V - 1], next = G.moves[V];
@@ -213,14 +214,15 @@ function paint() {
   const sq = (s, c) => `<div class="at ${c}" style="transform:${place(s)}"></div>`; let h = last ? sq(from(last), 'sq old') + sq(to(last), 'sq old') : '';
   if (pre && V === G.moves.length) h += sq(pre.f, 'sq pre') + sq(pre.t, 'sq pre');
   if (P.check()) h += sq(P.king[P.side], 'sq bad'); if (sel >= 0) { h += sq(sel, 'sq'); if (S.opt.dots) h += [...new Set(reach(sel))].map(t => sq(t, 'may' + (P.b[t] ? ' x' : ''))).join('') }
-  const tip = screen === 'look' ? evals[V]?.move : hint > 0 && hint; if (tip) h += sq(from(tip), 'sq hint') + sq(to(tip), 'sq hint'); $('#marks').innerHTML = h;
+  const tip = screen === 'look' ? evals[V]?.move : hint > 0 && hint; if (tip) h += sq(from(tip), 'sq hint') + sq(to(tip), 'sq hint'); if (screen === 'study' && desk?.clue && desk.state === 'ask') h += sq(from(desk.line[0]), 'sq hint') + (desk.clue > 1 ? sq(to(desk.line[0]), 'sq hint') : ''); $('#marks').innerHTML = h;
   $('#board').setAttribute('aria-label', `Chess board, ${V ? 'after ' + G.sans[V - 1] : 'at the start'}, ${P.side ? 'black' : 'white'} to move`); people(P);
 }
 function people(P) {
   const n = [0, 1].map(() => [0, 8, 2, 2, 2, 1, 1]); let sum = 0; P.b.forEach((p, s) => { if (p && !(s & 136)) { n[p >> 3][p & 7]--; sum += (p >> 3 ? -1 : 1) * [0, 1, 3, 3, 5, 9, 0][p & 7] } }); if (G.me) sum = -sum;
   // More than two of a kind shows as one and a number
   const took = c => { let h = ''; for (const k of [5, 4, 3, 2, 1]) { const m = n[c ^ 1][k]; for (let i = 0; i < (m > 2 ? 1 : m); i++) h += use((c ^ 1) << 3 | k).replace('class="', `class="${i ? '' : 'n '}`); if (m > 2) h += `<small>${m}</small>` } const d = c === G.me ? sum : -sum; return h || d > 0 ? `<span class="took">${h}${d > 0 ? `<i>+${d}</i>` : ''}</span>` : '' };
-  const mine = P.side === G.me, on = !G.res && !P.over(); $('#them').classList.toggle('on', on && !mine); $('#us').classList.toggle('on', on && mine); $('#them').ariaLabel = on && !mine ? 'Their move' : null; $('#us').ariaLabel = on && mine ? 'Your move' : null; const r = screen === 'play' && G.remark && V === G.moves.length && G.moves.length - G.remark.n < 2 ? G.remark : 0; $('#them').classList.toggle('says', !!r); $('#them').innerHTML = `<b>${called(G)}</b><q class="said${r && performance.now() - r.t < 500 ? ' new' : ''}">${r ? esc(r.s) : ''}</q><span class="elo">${G.res && G.at?.length ? '<small>played at</small> ' : ''}${G.bot}</span>${took(G.me ^ 1)}`; $('#us').innerHTML = `<b>You</b><span class="elo">${G.free && !G.res ? 'Not rated' : G.res ? G.was : S.elo}</span>${took(G.me)}`; sheet();
+  const mine = P.side === G.me, on = !G.res && !P.over(); $('#them').classList.toggle('on', on && !mine); $('#us').classList.toggle('on', on && mine); $('#them').ariaLabel = on && !mine ? 'Their move' : null; $('#us').ariaLabel = on && mine ? 'Your move' : null; const r = screen === 'play' && G.remark && V === G.moves.length && G.moves.length - G.remark.n < 2 ? G.remark : 0; $('#them').classList.toggle('says', !!r); $('#them').innerHTML = `<b>${called(G)}</b><q class="said${r && performance.now() - r.t < 500 ? ' new' : ''}">${r ? esc(r.s) : ''}</q><span class="elo">${G.res && G.at?.length ? '<small>played at</small> ' : ''}${G.bot}</span>${took(G.me ^ 1)}`; if (screen === 'study' && desk) { const [a, b] = who(desk.q); $('#them').classList.add('says'); $('#them').classList.remove('on'); $('#them').innerHTML = `<b>${a}</b><q class="said">${esc(b)}</q>${desk.list.length > 1 ? `<span class="elo">${desk.i + 1} of ${desk.list.length}</span>` : ''}`; $('#us').innerHTML = `<b>You</b>${G.fen ? '' : took(G.me)}`; return sheet() }
+  $('#us').innerHTML = `<b>You</b><span class="elo">${G.free && !G.res ? 'Not rated' : G.res ? G.was : S.elo}</span>${took(G.me)}`; sheet();
 }
 
 /* ---------- touching the board ---------- */
@@ -276,15 +278,16 @@ function panel() {
   if (screen === 'home') {
     if (!S.elo) h = `<h2>How well do you play?</h2><p class="sub">Just a starting point. Your opponent, Rubato, bends to how you play.</p><div class="acts">${btn('first" data-n="500', 'New', 'go')}${btn('first" data-n="900', 'Casual', 'go')}${btn('first" data-n="1400', 'Strong', 'go')}</div>`;
     else { const u = above(S.elo), w = S.hist.filter(o => o.s === 1).length, d = S.hist.filter(o => o.s === .5).length, n = S.hist.length;
-      h = `<div class="line"><div class="g"><p class="sub">${rank(S.elo)[0]}${n < 6 ? ', still placing you' : ''}</p><p class="big">${S.elo}</p></div>${rnd1('hang', 'frame', 'Collection', !S.games.length)}${rnd1('set', 'gear', 'Settings')}</div><p class="sub" style="margin-top:6px">${u ? `${u[1] - S.elo} to ${u[0]}` : 'The top rank'}${n ? `. ${w} won, ${d} drawn, ${n - w - d} lost` : ''}</p>${chart()}<div class="acts">${S.cur ? btn('resume', 'Carry on', 'go') : btn('new', 'Play', 'go')}</div>` }
+      h = `<div class="line"><div class="g"><p class="sub">${rank(S.elo)[0]}${n < 6 ? ', still placing you' : ''}</p><p class="big">${S.elo}</p></div>${rnd1('hang', 'frame', 'Collection', !S.games.length)}${rnd1('set', 'gear', 'Settings')}</div><p class="sub" style="margin-top:6px">${u ? `${u[1] - S.elo} to ${u[0]}` : 'The top rank'}${n ? `. ${w} won, ${d} drawn, ${n - w - d} lost` : ''}</p>${chart()}<div class="acts"><button class="cut alt" data-a="study">Study${owed().length ? '<i class="dot"></i>' : ''}</button>${S.cur ? btn('resume', 'Carry on', 'go') : btn('new', 'Play', 'go')}</div>` }
     go(S.elo ? climb(S.elo) : .5);
-  } else if (screen === 'look') {
+  } else if (screen === 'study') h = lectern();
+  else if (screen === 'look') {
     const v = evals[V], P = G.view || G.pos, o = P.over(); let t = 'Looking', c = v?.score; if (c !== undefined) { const m = G.me ? -c : c, who = m > 0 ? 'You’re' : 'They’re'; t = Math.abs(c) > 29000 ? `${m > 0 ? 'You mate' : 'They mate'} in ${Math.ceil((30000 - Math.abs(c)) / 2)}` : Math.abs(m) < 40 ? 'Even' : `${who} ${Math.abs(m) > 500 ? 'winning' : Math.abs(m) > 150 ? 'better' : 'a touch better'}`; go(clamp(1 / (1 + 10 ** (-m / 400)), .03, .97)) }
     if (o) { t = how(G.res); go(G.res.s === 1 ? .97 : G.res.s ? .5 : .03) }
     h = `<h2>${t}</h2><p class="sub ${confirmFlag ? 'up' : ''}">${confirmFlag ? 'Tap the bin again to take this one down' : o ? esc(G.open || 'Untitled') : slip(V) ? `A slip. ${play(G.moves.slice(0, V - 1)).san(evals[V - 1].move)} was better` : v?.move ? `Best here is ${P.san(v.move)}${G.sans[V] ? G.sans[V] === P.san(v.move) ? ', and it was played' : `, ${P.side === G.me ? 'you' : 'they'} played ${G.sans[V]}` : ''}` : '&nbsp;'}</p>${list()}<div class="acts">${rnd1('shut', 'home', 'Close')}${rnd1('step" data-n="-1', 'left', 'Back a move', !V)}${rnd1('step" data-n="1', 'right', 'On a move', V >= G.moves.length)}<span></span>${rnd1('pgn', 'copy', 'Copy the game')}${rnd1('drop', 'bin', confirmFlag ? 'Tap again to delete' : 'Delete')}</div>`;
   } else if (G.res) {
-    const d = G.now - G.was, up = rank(G.now)[1] > rank(G.was)[1];
-    h = `<div class="end"><div><h2>${up ? `You’re ${rank(G.now)[0]} now` : how(G.res)}</h2><p class="sub">${esc(G.open || 'Untitled')}, ${many(Math.ceil(G.moves.length / 2), 'move')}</p></div><div><p class="big">${G.now}</p><p class="sub ${d > 0 && !G.free ? 'up' : ''}">${G.free ? 'Not rated' : d > 0 ? 'Up ' + d : d < 0 ? 'Down ' + -d : 'No change'}</p></div></div><div class="acts">${rnd1('shut', 'home', 'Home')}${btn('look', 'Look back')}${btn('new', 'Again', 'go')}</div>`;
+    const slips = S.games.find(g => g.id === G.id)?.slips?.length, d = G.now - G.was, up = rank(G.now)[1] > rank(G.was)[1];
+    h = `<div class="end"><div><h2>${up ? `You’re ${rank(G.now)[0]} now` : how(G.res)}</h2><p class="sub">${esc(G.open || 'Untitled')}, ${slips ? `${slips} to study` : many(Math.ceil(G.moves.length / 2), 'move')}</p></div><div><p class="big">${G.now}</p><p class="sub ${d > 0 && !G.free ? 'up' : ''}">${G.free ? 'Not rated' : d > 0 ? 'Up ' + d : d < 0 ? 'Down ' + -d : 'No change'}</p></div></div><div class="acts">${rnd1('shut', 'home', 'Home')}${btn('look', 'Look back')}${btn('new', 'Again', 'go')}</div>`;
   } else {
     // While you play the card is only the two of you. The board shows the rest: a clay dot for whose move it is, red for check, a ring for a hint
     const h2 = confirmFlag ? 'Give this one up?' : V !== G.moves.length ? 'Looking back' : '';
@@ -321,7 +324,7 @@ function floor() {
   return h;
 }
 function show(s) {
-  screen = s; confirmFlag = false; if (!(s === 'play' && G.res)) spare(() => window.marbling?.clear()); document.body.className = s === 'home' ? 'home' : s === 'play' ? 'live' : 'look';
+  screen = s; confirmFlag = false; if (!(s === 'play' && G.res)) spare(() => window.marbling?.clear()); document.body.className = s === 'home' ? 'home' : s === 'play' ? 'live' : s === 'study' ? 'look study' : 'look';
   if (s === 'home') $('#wall').innerHTML = `<div id="poster"><svg class="art" viewBox="50 150 290 230" preserveAspectRatio="xMidYMid meet" aria-hidden="true">${floor()}<g class="b" transform="translate(76 152) rotate(-2 90 90) scale(1.9)"><use href="#p6" width="100" height="100"/></g><g class="clay" transform="translate(236 252) rotate(4 40 40) scale(.8)"><use href="#p1" width="100" height="100"/></g></svg><i style="position:absolute;inset:0;background:var(--grain) 0 0/85px"></i><div><h1>Étude</h1><p>Chess that keeps up with you</p><button id="ver" data-a="news">Version ${LOG[0][0]}. ${LOG[0][1]}${ico('right')}</button></div></div>`;
   else board(); panel(); sheet();
 }
@@ -342,17 +345,18 @@ function settings() {
 async function copy(t) { try { await navigator.clipboard.writeText(t); $('#body .sub').textContent = 'Copied. Paste it into any chess site' } catch { $('#body .sub').textContent = 'Couldn’t copy it here' } }
 const A = {
   first(n) { S.elo = S.best = +n; save(); start(0) }, new() { start() }, resume() { load(S.cur); show('play'); turn() }, set() { wipe = false; settings() }, news, hang() { hung = 12; hang() }, more() { hung += 24; hang() }, close() { $('#over').hidden = true },
-  shut() { if (screen === 'look') quit(); else if (!G.res) { quit(); busy = false; keep() } show('home') },
+  study() { studies(); readGames() }, begin, slip(id) { const x = allSlips().find(x => x.id === id); x && sit([x]) }, idea(k) { const n = IDEAS[k].map((_, i) => i), u = n.filter(i => !(notes().ideas[k] || []).includes(i)); sit((u.length ? u : n).slice(0, 5).map(i => lesson(k, i))) }, clue, reveal, retry, next,
+  shut() { if (screen === 'study') { desk = null; rest(); quit(); show('home'); return studies() } if (screen === 'look') quit(); else if (!G.res) { quit(); busy = false; keep() } show('home') },
   to(n) { V = +n; sel = -1; screen === 'look' ? weigh() : (paint(), panel()) }, step(n) { V = clamp(V + +n, 0, G.moves.length); tap(700, .12); weigh() },
   hint: help, undo: back, flag() { confirmFlag = true; panel() }, no() { confirmFlag = false; panel() }, yes() { quit(); finish({ w: G.me ^ 1, how: 'resigning' }) },
   look() { const g = G; load(g, g.moves.length); show('look'); weigh() }, see(n) { const g = S.games.find(g => g.id === +n); $('#over').hidden = true; load(g, 0); show('look'); weigh() },
   pgn() { let t = ''; G.sans.forEach((s, i) => t += (i % 2 ? '' : i / 2 + 1 + '. ') + s + ' '); const r = G.res.s === .5 ? '1/2-1/2' : (G.res.s === 1) === !G.me ? '1-0' : '0-1', n = [`Étude ${G.bot}`, 'Me']; copy(`[White "${n[G.me ^ 1]}"]\n[Black "${n[G.me]}"]\n[Result "${r}"]\n\n${t}${r}`) },
   drop() { if (!confirmFlag) { confirmFlag = true; return panel() } S.games = S.games.filter(g => g.id !== G.id); save(); show('home'); S.games.length && hang() },
   flip(k) { S.opt[k] = !S.opt[k]; save(); settings(); tap(); paint(); if (k === 'haptic') { if (ios) cover(); gripBoard() } }, foe(k) { S.opt.foe = k; save(); tap(); settings() }, mode(k) { S.opt.mode = k; save(); paper(); settings() },
-  wipe() { if (!wipe) { wipe = true; return settings() } S = { ...S, elo: 0, best: 0, hist: [], games: [], cur: null, next: 0 }; save(); $('#over').hidden = true; show('home') },
+  wipe() { if (!wipe) { wipe = true; return settings() } S = { ...S, elo: 0, best: 0, hist: [], games: [], cur: null, next: 0, study: undefined }; save(); $('#over').hidden = true; show('home') },
 };
 document.addEventListener('click', e => { const b = e.target.closest('[data-a]'); if (!b || b.disabled) return; const run = () => A[b.dataset.a](b.dataset.n); b.dataset.a === 'pgn' ? run() : pressed(run) });
-addEventListener('keydown', e => { if (e.key === 'Escape' && !$('#over').hidden) return A.close(); if (screen === 'home' || !$('#over').hidden) return; const d = { ArrowLeft: -1, ArrowRight: 1 }[e.key]; if (d) { V = clamp(V + d, 0, G.moves.length); screen === 'look' ? weigh() : (paint(), panel()) } });
+addEventListener('keydown', e => { if (e.key === 'Escape' && !$('#over').hidden) return A.close(); if (screen === 'home' || screen === 'study' || !$('#over').hidden) return; const d = { ArrowLeft: -1, ArrowRight: 1 }[e.key]; if (d) { V = clamp(V + d, 0, G.moves.length); screen === 'look' ? weigh() : (paint(), panel()) } });
 function paper() { document.documentElement.dataset.mode = S.opt.mode; grain(); const c = getComputedStyle(document.body).backgroundColor; document.querySelectorAll('meta[name=theme-color]').forEach(m => m.content = c) }
 matchMedia('(prefers-color-scheme:dark)').addEventListener('change', paper);
 function shape() { document.documentElement.classList.toggle('short', matchMedia('(display-mode:standalone),(display-mode:fullscreen)').matches && $('#probe').offsetHeight - $('#app').offsetHeight > 20); lay() }
