@@ -14,7 +14,7 @@
 html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
 html,body{margin:0;height:100%;background:var(--ground);color:var(--ink);overflow:hidden;overscroll-behavior:none}
 body{font:17px/1.35 var(--serif);font-variant-numeric:lining-nums;-webkit-font-smoothing:antialiased;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
-button{font:inherit;color:inherit;border:0;background:none;padding:0;text-align:inherit;cursor:pointer;touch-action:manipulation}
+button{position:relative;font:inherit;color:inherit;border:0;background:none;padding:0;text-align:inherit;cursor:pointer;touch-action:manipulation}
 button:focus-visible{outline:3px solid var(--clay);outline-offset:2px}
 h1,h2,p{margin:0;font-weight:500}
 svg.i{width:22px;height:22px;display:block;flex:none;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
@@ -50,6 +50,9 @@ svg.i{width:22px;height:22px;display:block;flex:none;fill:none;stroke:currentCol
 .round{width:50px;height:50px;border-radius:50%;background:color-mix(in srgb,var(--ink) 11%,transparent);display:grid;place-items:center;flex:none;transition:transform .28s var(--spring)}
 .round:active{transform:scale(.94) rotate(-3deg)}.round:disabled,.go:disabled,.alt:disabled{opacity:.35}
 
+/* home: the card tucks into the corner by your thumb, the same gap from every edge it reaches */
+.home #app{padding:calc(var(--st) + 10px) 8px 8px}.home #card{padding-bottom:20px}
+
 /* board */
 .who{display:flex;align-items:center;gap:8px;min-height:26px;font-size:17px;white-space:nowrap}
 .who b{font-weight:600}
@@ -65,13 +68,15 @@ background:linear-gradient(155deg,light-dark(#fff6,#fff2) 0,#fff0 34% 72%,light-
 #marks{position:absolute;inset:0;clip-path:var(--cut,none)}#board span{position:absolute;font-size:9.5px;line-height:1;opacity:.62;pointer-events:none}
 .at{position:absolute;left:0;top:0;width:12.5%;height:12.5%;pointer-events:none}
 .pc{transition:transform .26s var(--ease),opacity .2s;filter:drop-shadow(0 1.5px 1px rgba(0,0,0,.28))}.pc svg{width:100%;height:100%;display:block;transform:rotate(var(--r)) scale(.94);transition:transform .2s var(--spring)}
-.pc.up1 svg{transform:rotate(0) scale(1.12) translateY(-4%)}.pc.drag{transition:none;z-index:5}.pc.drag svg{transform:scale(1.55) translateY(-24%)}.pc.gone{opacity:0}
+.pc.up1 svg{transform:rotate(0) scale(1.12) translateY(-4%)}.pc.drag{transition:none;z-index:5}.pc.drag svg{transform:scale(1.55) translateY(-24%)}.pc.air{z-index:4;transition-timing-function:cubic-bezier(.5,.05,.3,1),ease}.pc.gone{opacity:0;transition:opacity .2s var(--wait,0s)}.pc.gone svg{transform:translate(var(--dx),var(--dy)) rotate(24deg) scale(.86);transition:transform .24s var(--wait,0s) cubic-bezier(.2,.7,.4,1)}
 .pc.no svg{animation:no .3s}@keyframes no{25%{transform:translateX(-6%) rotate(-4deg)}60%{transform:translateX(6%) rotate(4deg)}}
 /* the losing king goes over */
 .pc.fell svg{transform-origin:62% 88%;transform:rotate(82deg);transition:transform .7s .25s cubic-bezier(.5,0,.6,1.25)}
 .sq{background:var(--clay);opacity:.42}.sq.old{opacity:.28}.sq.pre{opacity:.8;background:repeating-linear-gradient(45deg,var(--clay) 0 3px,transparent 3px 7px)}.sq.hint{opacity:1;background:none;box-shadow:inset 0 0 0 4px var(--clay)}.sq.bad{background:light-dark(#9E211C,#C9473F);opacity:.62}
 .over::after{content:"";position:absolute;inset:0;border:3px solid var(--clay);background:color-mix(in srgb,var(--clay) 30%,transparent)}
-.may::after{content:"";position:absolute;inset:36%;border-radius:50% 46% 52% 48%;background:var(--ink);opacity:.4}.may.x::after{inset:5%;background:none;border:4px solid var(--ink)}
+.may::after{animation:pop .18s var(--spring)}@keyframes pop{from{transform:scale(.3);opacity:0}}
+/* above the clear switch that makes the board something you can feel */
+#pick{z-index:9}.may::after{content:"";position:absolute;inset:36%;border-radius:50% 46% 52% 48%;background:var(--ink);opacity:.4}.may.x::after{inset:5%;background:none;border:4px solid var(--ink)}
 #pick{position:absolute;inset:0;display:grid;place-items:center;z-index:9;background:color-mix(in srgb,var(--ground) 62%,transparent)}
 #pick>div{display:flex;gap:8px;padding:12px;background:var(--grain) 0 0/85px,var(--card)}#pick button{width:62px;height:62px;background:var(--fill)}
 
@@ -82,15 +87,17 @@ background:linear-gradient(155deg,light-dark(#fff6,#fff2) 0,#fff0 34% 72%,light-
 .look .acts{gap:6px}.look .round{width:48px;height:48px}
 .moves{display:flex;gap:2px;overflow-x:auto;scrollbar-width:none;margin:10px -18px 0;padding:0 18px 0 10px;font-size:16px;-webkit-mask:linear-gradient(90deg,transparent,#000 18px calc(100% - 18px),transparent);mask:linear-gradient(90deg,transparent,#000 18px calc(100% - 18px),transparent)}
 .moves::-webkit-scrollbar{display:none}.moves button{flex:none;min-width:44px;min-height:44px;padding:0 8px;text-align:left}.moves small{color:var(--dim);font-size:14px;margin-right:4px;display:inline-block;font-weight:400}.moves .on{color:var(--say);font-weight:600;text-decoration:underline;text-decoration-thickness:2px;text-underline-offset:5px}
+/* where you slipped, when looking back */
+.moves .slip::after{content:"";display:inline-block;width:7px;height:7px;margin-left:5px;vertical-align:.08em;border-radius:50% 42% 52% 46%;background:var(--clay)}
 
 /* home: a poster */
 .home #card{z-index:1}
 .home #wall{display:block}
-#poster{position:fixed;inset:0;overflow:hidden}#poster>div{position:absolute;left:calc(var(--sl) + 24px);top:calc(var(--st) + 20px)}
+#poster{position:fixed;inset:0;overflow:hidden}#poster>div{position:absolute;left:calc(var(--sl) + 24px);top:calc(var(--st) + 30px)}
 #poster h1{font-size:var(--t);line-height:.95;letter-spacing:-.03em;margin-left:-2px}#poster p{color:var(--dim);margin-top:10px}
 #ver{display:flex;align-items:center;gap:4px;min-height:44px;font-size:15px;color:var(--dim)}#ver svg{width:14px;height:14px}
 /* the picture starts below the words, however tall the card is */
-.home{--t:clamp(52px,16vmin,84px)}#poster svg.art{position:absolute;left:0;right:0;width:100%;top:calc(var(--st) + 96px + var(--t));height:calc(100% - var(--st) - 104px - var(--t) - var(--ch,200px));overflow:visible}
+.home{--t:clamp(52px,16vmin,84px)}#poster svg.art{position:absolute;left:0;right:0;width:100%;top:calc(var(--st) + 106px + var(--t));height:calc(100% - var(--st) - 114px - var(--t) - var(--ch,200px));overflow:visible}
 .end{display:flex;justify-content:space-between;align-items:flex-start;gap:12px}.end .big{font-size:40px}.end>:last-child{text-align:right;flex:none}
 .big{font-size:46px;line-height:1;letter-spacing:-.02em;font-variant-numeric:lining-nums tabular-nums}
 .chart{display:block;width:100%;height:64px;margin-top:10px;overflow:visible}.chart path{fill:none;stroke:var(--clay);stroke-width:2.5;stroke-linejoin:round;stroke-linecap:round}.chart line{stroke:var(--hair)}.chart circle{fill:var(--clay)}
@@ -110,7 +117,7 @@ background:linear-gradient(155deg,light-dark(#fff6,#fff2) 0,#fff0 34% 72%,light-
 
 /* Playing. lay() in app.js measures, this only puts things where it says. The board has a fixed place, and the cards either side of it grow and shrink */
 .home :is(#foe,#us){display:none}.home{--pane:light-dark(#FFFDF8D6,#191816D9)}.paper{position:relative;isolation:isolate}
-.live #app,.look #app{gap:10px;align-content:center;padding:calc(var(--st) + 8px) var(--pr) var(--foot) var(--pl);grid-template:var(--foe) var(--z) var(--room)/minmax(0,1fr)}
+.live #app,.look #app{gap:10px;align-content:center;padding:var(--top) var(--pr) var(--base) var(--pl);grid-template:var(--foe) var(--z) var(--room)/minmax(0,1fr)}
 :is(.live,.look) #app>.paper{padding:12px 16px}.live #foe,.look #foe{grid-row:1;align-self:stretch}.live #wall,.look #wall{display:grid;place-items:center;grid-row:2}.live #card,.look #card{grid-row:3;align-self:stretch;max-height:100%;display:flex;flex-direction:column}
 .live #body,.look #body{min-height:0;display:flex;flex-direction:column}
 .live #bar,.look #bar{margin:2px 0 10px;flex:none}.live .acts,.look .acts{margin-top:8px}.acts>span{flex:1}.acts:not(:has(button)){display:none}
@@ -135,12 +142,10 @@ background:linear-gradient(155deg,light-dark(#fff6,#fff2) 0,#fff0 34% 72%,light-
 /* the other pages keep Home in that same place, and it stays there while they scroll */
 :not([data-clock=""])>#over{padding-right:calc(var(--sr) + 6px)}:not([data-clock=""])>#over .round[data-a=close]{position:fixed;top:240px;right:calc(var(--in)/2 - 19px)}[data-clock=left]>#over{padding:calc(var(--st) + 14px) 18px calc(var(--sb) + 30px) calc(var(--sl) + 6px)}[data-clock=left]>#over .round[data-a=close]{right:auto;left:calc(var(--in)/2 - 19px)}
 .elo small{font-size:14px}[data-lay=side]:not([data-clock=""]) .who .elo:has(small){width:100%;margin-left:0}
-/* the home card starts below the clock, so it can use the whole width */
-.home[data-clock=right]:not([data-lay=side]) #app{padding-right:12px}.home[data-clock=left]:not([data-lay=side]) #app{padding-left:12px}
 /* Duo open, and other wide screens. The card sits bottom right, under your thumb */
 @media(min-width:560px) and (min-aspect-ratio:1/1){
 .hang{grid-template-columns:repeat(auto-fill,minmax(176px,1fr))}
-#app{grid-template:minmax(0,1fr)/minmax(0,1fr) minmax(250px,35%);padding-top:calc(var(--st) + 14px);padding-bottom:max(var(--sb),14px)}
+#app{grid-template:minmax(0,1fr)/minmax(0,1fr) minmax(250px,35%);}
 #card{align-self:end;max-height:100%}
 .home #wall{grid-area:1/1/2/3}#poster{bottom:0}#poster svg.art{width:58%;height:calc(94% - var(--st) - 96px - var(--t))}.home #card{grid-area:1/2;z-index:1}.home #app{gap:0}#app{isolation:isolate}
 .look .acts{gap:5px}.look .round{width:44px;height:44px}.live .acts{gap:8px}.alt,.go{padding:0 6px}}

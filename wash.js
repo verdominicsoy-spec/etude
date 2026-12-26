@@ -4,12 +4,12 @@
   const box = document.querySelector('#wash'), c = box.firstElementChild, calm = matchMedia('(prefers-reduced-motion:reduce)'), night = matchMedia('(prefers-color-scheme:dark)');
   const V = `#version 300 es
 in vec2 a;void main(){gl_Position=vec4(a,0,1);}`, F = `#version 300 es
-precision highp float;uniform float t,dpr;uniform vec3 lo0,hi0,clay;uniform float deep;uniform vec4 glass[3],rip;uniform float rad[3];uniform vec3 won;uniform vec3 wlo,whi;out vec4 o;
+precision highp float;uniform float t,dpr;uniform vec3 lo0,hi0,clay;uniform float deep;uniform vec4 glass[3],rip;uniform vec4 rad[3];uniform vec3 won;uniform vec3 wlo,whi;out vec4 o;
 vec2 hash(vec2 p){p=vec2(dot(p,vec2(127.1,311.7)),dot(p,vec2(269.5,183.3)));return fract(sin(p)*43758.5453)*6.2831853;}
 // Gradient noise whose gradients turn with time, so shapes fold into each other and never slide past
 float n(vec2 p,float s){vec2 i=floor(p),f=p-i,u=f*f*f*(f*(f*6.-15.)+10.);float r[4];for(int k=0;k<4;k++){vec2 g=vec2(k&1,k>>1);vec2 h=hash(i+g);float w=h.x+s*(.6+h.y*.13);r[k]=dot(vec2(cos(w),sin(w)),f-g);}return mix(mix(r[0],r[1],u.x),mix(r[2],r[3],u.x),u.y);}
 // How far inside a pane, whose four corners are cut as cut() does in app.js
-float inside(vec2 p,vec4 b,float r){vec2 h=(b.zw-b.xy)*.5,q=p-(b.xy+b.zw)*.5;float k=.854*r*(q.x<0.?(q.y>0.?1.:.8):(q.y>0.?.7:1.15));vec2 e=abs(q)-h+k;return k-min(max(e.x,e.y),0.)-length(max(e,0.));}
+float inside(vec2 p,vec4 b,vec4 r){vec2 h=(b.zw-b.xy)*.5,q=p-(b.xy+b.zw)*.5;float k=q.x<0.?(q.y>0.?r.x:r.w):(q.y>0.?r.y:r.z);vec2 e=abs(q)-h+k;return k-min(max(e.x,e.y),0.)-length(max(e,0.));}
 void main(){
   vec2 at=gl_FragCoord.xy/dpr;float far=distance(at,won.xy);
   // A piece lands and a ring runs out through the paper
@@ -54,9 +54,9 @@ void main(){
     if (!gl || gl.isContextLost()) return; const d = Math.min(devicePixelRatio || 1, 1.5), w = Math.round(box.clientWidth * d), h = Math.round(box.clientHeight * d); if (!w || !h) return;
     if (c.width !== w || c.height !== h) { c.width = w; c.height = h; gl.viewport(0, 0, w, h) }
     const m = document.documentElement.dataset.mode, dark = m === 'dark' || m !== 'light' && night.matches;
-    const H = box.clientHeight, G = new Float32Array(12), R = new Float32Array(3);
-    [...document.querySelectorAll('#floor,#board,.paper')].map(e => [e, e.getBoundingClientRect()]).filter(([, r]) => r.width).slice(0, 3).forEach(([e, r], k) => { G.set([r.left, H - r.bottom, r.right, H - r.top], k * 4); R[k] = e.dataset.r || (e.id === 'board' ? 9 : 0) });
-    gl.uniform4fv(at.glass, G); gl.uniform1fv(at.rad, R); const age = (performance.now() - hit.at) / 1000; gl.uniform4f(at.rip, hit.x, H - hit.y, age, age >= 0 && age < 1.6 ? hit.k : 0);
+    const H = box.clientHeight, G = new Float32Array(12), R = new Float32Array(12);
+    [...document.querySelectorAll('#floor,#board,.paper')].map(e => [e, e.getBoundingClientRect()]).filter(([, r]) => r.width).slice(0, 3).forEach(([e, r], k) => { G.set([r.left, H - r.bottom, r.right, H - r.top], k * 4); e.dataset.r && R.set(e.dataset.r.split(','), k * 4) });
+    gl.uniform4fv(at.glass, G); gl.uniform4fv(at.rad, R); const age = (performance.now() - hit.at) / 1000; gl.uniform4f(at.rip, hit.x, H - hit.y, age, age >= 0 && age < 1.6 ? hit.k : 0);
     const u = clamp01((performance.now() - win.at) / 2200), reach = win.on ? u * u * (3 - 2 * u) * Math.hypot(box.clientWidth, H) * 1.25 : 0; gl.uniform3f(at.won, win.x, H - win.y, win.on ? (moving() ? reach : 9e3) - 140 : -9e3);
     gl.uniform1f(at.t, t); gl.uniform1f(at.dpr, d); gl.uniform1f(at.deep, dark ? .6 : .17);
     gl.uniform3fv(at.wlo, rgb(dark ? '4A2114' : 'E3987B')); gl.uniform3fv(at.whi, rgb(dark ? 'A9563B' : 'F6CDB9')); gl.uniform3fv(at.lo0, rgb(dark ? '0C0C0B' : 'DCD3C1')); gl.uniform3fv(at.hi0, rgb(dark ? '3D3931' : 'F9F6EF')); gl.uniform3fv(at.clay, rgb('D97757')); gl.drawArrays(gl.TRIANGLES, 0, 3); c.style.opacity = 1;
