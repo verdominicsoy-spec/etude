@@ -1,0 +1,6 @@
+(async()=>{const e=require('./uci')();await e.init();
+const T={queen:'8/8/8/3k4/8/8/8/Q3K3 w - - 0 1',rook:'8/8/8/3k4/8/8/8/R3K3 w - - 0 1',rooks:'8/8/8/3k4/8/8/8/R3K2R w - - 0 1',bishops:'8/8/8/4k3/8/8/8/2B1KB2 w - - 0 1',
+kp:'8/4k3/8/4K3/4P3/8/8/8 b - - 0 1',kp2:'4k3/8/4K3/4P3/8/8/8/8 w - - 0 1',kp3:'8/8/4k3/8/4K3/8/4P3/8 w - - 0 1',kphold:'8/8/8/4k3/4p3/8/4K3/8 w - - 0 1',kphold2:'8/8/8/3pk3/8/3K4/8/8 w - - 0 1',
+lucena:'1K1k4/1P6/8/8/8/8/r7/2R5 w - - 0 1',lucena2:'3K4/3P1k2/8/8/8/8/2r5/4R3 w - - 0 1',phil:'8/8/8/8/3kp3/R7/7r/4K3 w - - 0 1',phil2:'8/8/8/3k4/4p3/R7/7r/4K3 w - - 0 1',qvp:'8/8/8/8/8/1K6/3pk3/7Q w - - 0 1',qvp2:'6K1/8/8/8/8/8/3pk3/Q7 w - - 0 1',
+brk:'7k/ppp5/8/PPP5/8/8/8/7K w - - 0 1',outside:'8/8/2k2p2/5p1p/P1K2P1P/8/8/8 w - - 0 1',outside2:'8/5ppp/3k4/8/P2K4/8/5PPP/8 w - - 0 1',opp:'8/8/8/8/1p1k4/8/1P6/1K6 w - - 0 1',wrong:'7k/8/6KP/8/4B3/8/8/8 w - - 0 1',wronghold:'8/8/8/4k3/7p/5b2/8/4K3 w - - 0 1',extra:'8/5pkp/6p1/8/8/4P1P1/3R1PKP/1r6 w - - 0 1',rookup:'8/5pk1/6p1/7p/3b3P/6P1/3R1PK1/8 w - - 0 1',pieceup:'6k1/5ppp/8/8/8/5N2/5PPP/6K1 w - - 0 1',rp7:'8/5pkp/6p1/P7/8/6P1/R4PKP/1r6 w - - 0 1',rookhold:'8/8/8/8/5k2/6p1/6K1/r7 w - - 0 1'};
+for(const k in T){const r=(await e.go(T[k],0,1,2200))[0];console.log(k,r?.d,r?.sc,r?.pv.slice(0,5).join(' '))}e.quit()})()
