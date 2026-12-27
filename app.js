@@ -136,19 +136,21 @@ function start(me) {
   quit(); const m = me ?? S.next; S.next = m ^ 1; S.cur = { id: Date.now(), date: Date.now(), me: m, bot: foe(), moves: [], free: false, ...(S.opt.foe === 'rubato' ? { bend: 0, at: [] } : {}) }; save(); load(S.cur); if (!G.me) spare(greet); show('play'); deal(); setTimeout(turn, still.matches ? 0 : G.me ? 420 : 0);
 }
 const keep = () => { if (S.cur) { S.cur.moves = [...G.moves]; S.cur.free = G.free; if (G.at) { S.cur.bend = G.bend; S.cur.at = [...G.at] } save() } };
+// Each turn has a number. Take a move back and play another quickly, and whatever they were about to answer belongs to a turn that's gone
+let turns = 0;
 async function turn() {
-  if (!live()) return; const o = G.pos.over(); if (o) return finish(o);
+  const id = ++turns; if (!live()) return; const o = G.pos.over(); if (o) return finish(o);
   if (G.pos.side === G.me) {
     busy = false; G.since = performance.now(); if (!pre) return panel();
     // The premove goes ahead if it's legal now, a moment later so you see what they played. A pawn becomes a queen
-    const g = G, n = G.moves.length, q = pre, m = G.pos.legal().find(m => from(m) === q.f && to(m) === q.t && (!promo(m) || promo(m) === 5));
+    const g = G, q = pre, m = G.pos.legal().find(m => from(m) === q.f && to(m) === q.t && (!promo(m) || promo(m) === 5));
     if (!m) { pre = null; paint(); panel(); return shake(q.f) }
-    busy = true; panel(); await new Promise(r => setTimeout(r, 180)); if (G !== g || G.moves.length !== n || !live()) return;
+    busy = true; panel(); await new Promise(r => setTimeout(r, 180)); if (turns !== id || G !== g || !live()) return;
     busy = false; if (!pre) return panel(); pre = null; return move(m);
   }
   busy = true; panel(); const g = G, t0 = performance.now(), n = G.moves.length, b = n < 10 && Math.random() < (G.bot < 700 ? .5 : .95) && book(G.moves);
   const a = b ? { move: b } : await engine({ moves: G.moves, elo: G.bot, bend: G.bend }), m = a.move; await new Promise(r => setTimeout(r, Math.max(0, 480 + Math.random() * 350 - (performance.now() - t0))));
-  if (G !== g || G.moves.length !== n || !live()) return; busy = false; if (a.at) { G.bend = a.bend; G.at.push(Math.round(a.at)) } spare(() => remark(m, a.lead)); move(m);
+  if (turns !== id || G !== g || !live()) return; busy = false; if (a.at) { G.bend = a.bend; G.at.push(Math.round(a.at)) } spare(() => remark(m, a.lead)); move(m);
 }
 function move(m) {
   if (screen === 'study') return answer(m); if (screen === 'look') return attempt(m);
