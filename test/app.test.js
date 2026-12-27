@@ -39,6 +39,12 @@ test('what older versions kept still loads', async () => {
   for (const junk of ['', '{', 'null', '[]', '{"elo":900}']) assert.equal(open({ etude1: junk }).run('screen'), 'home');
 });
 
+test('slips from a game that just ended can be put right from its card', async () => {
+  const p = open(); p.run('A.first("900")'); let n = 0; for (; !n; n = p.run('fresh().length')) { await playOn(p); assert.equal(p.run('screen'), 'play'); await p.pass(1e6, () => p.run('S.games[0].read')); if (!p.run('fresh().length')) p.run('A.new()') }
+  p.run('panel()'); assert.match(p.run(`$('#body').innerHTML`), new RegExp(`data-a="mend">${n} to study`)); const id = p.run('G.id'); p.run('A.mend()'); assert.equal(p.run('screen'), 'study'); assert.ok(p.run(`desk.list.length === ${n} && desk.list.every(x => x.g.id === ${id})`));
+  p.run('move(desk.line[0])'); await p.pass(20000); assert.equal(p.run('desk.state'), 'right'); assert.equal(p.run(`S.games.flatMap(g => g.id === ${id} ? g.slips : []).length`), n); assert.equal(p.run('Object.keys(S.study.cards).length'), 1); assert.deepEqual(p.errors, []);
+});
+
 test('looking back never changes the game', async () => {
   const p = open(); p.run('A.first("500")'); await playOn(p, 12); p.run('A.yes()'); const was = p.run('S.games[0].moves.join()'), n = p.run('G.moves.length'); p.run('A.look()'); await p.pass(3000);
   p.run('A.to(5)'); await p.pass(1000); p.run('{ const L = G.view.legal(); attempt(L.find(m => m !== G.moves[V])) }'); await p.pass(1000); assert.equal(p.run('G.moves.length'), 6); assert.ok(p.run('!!was0')); p.run('A.best()'); await p.pass(1000); p.run('A.rejoin()');

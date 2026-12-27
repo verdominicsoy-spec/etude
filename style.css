@@ -170,6 +170,7 @@ background:linear-gradient(155deg,light-dark(#fff6,#fff2) 0,#fff0 34% 72%,light-
 .log section{padding:18px 0;border-bottom:1px solid var(--hair)}.log small{font-size:14px;color:var(--dim)}.log h2{font-size:22px;line-height:1.2}.log ul{margin:8px 0 0;padding:0;list-style:none}.log li{position:relative;padding-left:18px;line-height:1.4}.log li+li{margin-top:6px}.log li::before{content:"";position:absolute;left:2px;top:.55em;width:6px;height:6px;background:var(--clay);border-radius:50% 40% 50% 45%}
 
 /* study */
+.mend{white-space:nowrap}.mend::after{content:"";position:absolute;inset:-13px}.mend svg{display:inline-block;width:14px;height:14px;margin-left:2px;vertical-align:-2px}
 .lead{margin-top:18px;max-width:560px}.lead h2{font-size:27px;line-height:1.15;letter-spacing:-.01em;margin:2px 0 6px}.tip{font-size:17px;line-height:1.4;text-wrap:pretty}.lead .acts{margin:16px 0 10px}.lead .go{flex:1;max-width:340px}.done1{color:var(--say);font-size:17px;margin-bottom:14px}
 .part{font-size:22px;margin-top:34px}.part+.hang{margin-top:16px}.part+.rows{margin-top:6px}#studies .row .sub{white-space:nowrap}
 .dot{display:inline-block;width:8px;height:8px;margin-left:7px;vertical-align:.12em;border-radius:50% 42% 52% 46%;background:var(--clay)}

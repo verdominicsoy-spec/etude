@@ -316,6 +316,8 @@ function surf(e) {
 $('#body').addEventListener('pointerdown', e => { if (screen !== 'look' || !e.isPrimary || !e.target.closest('.tide')) return; tiding = true; confirmFlag = false; sel = -1; if (was0) { rejoin(); paint(); panel() } quit(); $('#body').setPointerCapture(e.pointerId); surf(e) });
 $('#body').addEventListener('pointermove', e => tiding && surf(e));
 ['pointerup', 'pointercancel'].forEach(k => $('#body').addEventListener(k, () => { if (!tiding) return; tiding = false; if (screen === 'look') weigh() }));
+// The slips in the game that just ended, still to be put right
+const fresh = () => allSlips().filter(x => x.g.id === G.id && isDue(x));
 function panel() {
   const b = $('#body'), was = b.dataset.s, k = screen + (screen === 'play' && G.res ? 'end' : '') + (S.elo ? '' : '0'); let h;
   if (screen === 'home') {
@@ -327,8 +329,8 @@ function panel() {
   else if (screen === 'look') {
     h = `<div class="top">${verdict()}</div><div class="tide">${tide()}</div>${list()}<div class="acts${was0 ? ' trying' : ''}">${rnd1('shut', 'home', 'Close')}${rnd1('step" data-n="-1', 'left', 'Back a move', !V)}${rnd1('step" data-n="1', 'right', 'On a move', V >= G.moves.length)}${was0 ? rnd1('best', 'hint', 'Play the best move', !evals[V]?.move) + btn('rejoin', 'Back to game', 'go') : `<span></span>${rnd1('pgn', 'copy', 'Copy the game')}${rnd1('drop', 'bin', confirmFlag ? 'Tap again to delete' : 'Delete')}`}</div>`;
   } else if (G.res) {
-    const slips = S.games.find(g => g.id === G.id)?.slips?.length, d = G.now - G.was, up = rank(G.now)[1] > rank(G.was)[1];
-    h = `<div class="end"><div><h2>${up ? `You’re ${rank(G.now)[0]} now` : how(G.res)}</h2><p class="sub">${esc(G.open || 'Untitled')}, ${slips ? `${slips} to study` : many(Math.ceil(G.moves.length / 2), 'move')}</p></div><div><p class="big">${G.now}</p><p class="sub ${d > 0 && !G.free ? 'up' : ''}">${G.free ? 'Not rated' : d > 0 ? 'Up ' + d : d < 0 ? 'Down ' + -d : 'No change'}</p></div></div><div class="acts">${rnd1('shut', 'home', 'Home')}${btn('look', 'Look back')}${btn('new', 'Again', 'go')}</div>`;
+    const slips = fresh().length, d = G.now - G.was, up = rank(G.now)[1] > rank(G.was)[1];
+    h = `<div class="end"><div><h2>${up ? `You’re ${rank(G.now)[0]} now` : how(G.res)}</h2><p class="sub">${esc(G.open || 'Untitled')}, ${slips ? `<button class="mend up" data-a="mend">${slips} to study${ico('right')}</button>` : many(Math.ceil(G.moves.length / 2), 'move')}</p></div><div><p class="big">${G.now}</p><p class="sub ${d > 0 && !G.free ? 'up' : ''}">${G.free ? 'Not rated' : d > 0 ? 'Up ' + d : d < 0 ? 'Down ' + -d : 'No change'}</p></div></div><div class="acts">${rnd1('shut', 'home', 'Home')}${btn('look', 'Look back')}${btn('new', 'Again', 'go')}</div>`;
   } else {
     // While you play the card is only the two of you. The board shows the rest: a clay dot for whose move it is, red for check, a ring for a hint
     const h2 = confirmFlag ? 'Give this one up?' : V !== G.moves.length ? 'Looking back' : '';
@@ -394,7 +396,7 @@ function settings() {
 async function copy(t) { try { await navigator.clipboard.writeText(t); $('#body p.sub').textContent = 'Copied. Paste it into any chess site' } catch { $('#body p.sub').textContent = 'Couldn’t copy it here' } }
 const A = {
   first(n) { S.elo = S.best = +n; save(); start(0) }, new() { start() }, resume() { load(S.cur); show('play'); turn() }, set() { wipe = false; settings() }, news, hang() { hung = 12; hang() }, more() { hung += 24; hang() }, close() { $('#over').hidden = true },
-  study() { studies(); readGames() }, begin, slip(id) { const x = allSlips().find(x => x.id === id); x && sit([x]) }, idea(k) { const n = IDEAS[k].map((_, i) => i), u = n.filter(i => !(notes().ideas[k] || []).includes(i)); sit((u.length ? u : n).slice(0, 5).map(i => lesson(k, i))) }, clue, reveal, retry, next,
+  study() { studies(); readGames() }, begin, slip(id) { const x = allSlips().find(x => x.id === id); x && sit([x]) }, idea(k) { const n = IDEAS[k].map((_, i) => i), u = n.filter(i => !(notes().ideas[k] || []).includes(i)); sit((u.length ? u : n).slice(0, 5).map(i => lesson(k, i))) }, mend() { const L = fresh(); L.length && sit(L) }, clue, reveal, retry, next,
   shut() { if (screen === 'study') { desk = null; rest(); quit(); show('home'); return studies() } if (screen === 'look') quit(); else if (!G.res) { quit(); busy = false; keep() } show('home') },
   to(n) { V = +n; sel = -1; screen === 'look' ? weigh() : (paint(), panel()) }, step(n) { V = clamp(V + +n, 0, G.moves.length); tap(700, .12); weigh() },
   rejoin() { rejoin(); weigh() }, best() { const m = evals[V]?.move; m && attempt(m) },

@@ -20,4 +20,5 @@ On an iPhone, open that in Safari, tap Share, then Add to Home Screen. It gets i
 | `haptics.js` | Taps you can feel |
 | `wash.js` | The marbled paper behind everything |
 | `app.js`, `style.css` | Everything you see |
-| `sw.js` | Keeps it working offline |
+| `sw.js` | Keeps it working offline. A file the app loads has to be on its list |
+| `test/` | Tests, not part of the app. Run them with `node --test` before a release |
