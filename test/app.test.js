@@ -12,6 +12,11 @@ test('take a move back and play another at once, and they answer the new one', a
   }
 });
 
+test('asking whether to resign waits for your answer, not for their move', async () => {
+  const p = open(); p.run('A.first("900")'); await playOn(p, 4); assert.ok(!p.run(mine)); p.run('A.flag()'); await p.pass(1e6, () => p.run(mine)); assert.equal(p.run('confirmFlag'), true); p.run('A.no()'); assert.equal(p.run('confirmFlag'), false);
+  p.run('A.flag()'); p.run('move(G.pos.legal()[0])'); assert.equal(p.run('confirmFlag'), false, 'playing on is an answer'); p.run('A.flag()'); p.run('A.yes()'); assert.equal(p.run('G.res.how'), 'resigning'); assert.equal(p.run('confirmFlag'), false);
+});
+
 test('whole games, start to finish, keep to the rules', async () => {
   const p = open(); p.run('A.first("500")');
   for (let g = 0; g < 4; g++) { if (g) p.run('A.new()'); assert.equal(p.run('G.me'), g % 2, 'sides take turns'); await playOn(p); assert.ok(p.run(sound)); assert.equal(p.run('S.games.length'), g + 1); assert.equal(p.run('S.cur'), null) }

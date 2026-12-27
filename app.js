@@ -156,13 +156,13 @@ function move(m) {
   if (screen === 'study') return answer(m); if (screen === 'look') return attempt(m);
   // What they say goes up as their piece comes down
   if (G.pos.side === G.me) G.took = performance.now() - G.since; else if (G.after) { const s = G.after; G.after = null; G.moves.push(m); say(s); G.moves.pop() }
-  const got = G.pos.b[to(m)] || (G.pos.b[from(m)] & 7) === 1 && (from(m) & 7) !== (to(m) & 7), piece = G.pos.b[from(m)], follow = V === G.moves.length; G.legal = null; G.sans.push(G.pos.san(m)); G.moves.push(m); G.pos.make(m); if (follow) V = G.moves.length; hint = 0; confirmFlag = false; G.open = opening(G.moves); keep();
+  const got = G.pos.b[to(m)] || (G.pos.b[from(m)] & 7) === 1 && (from(m) & 7) !== (to(m) & 7), piece = G.pos.b[from(m)], follow = V === G.moves.length; G.legal = null; G.sans.push(G.pos.san(m)); G.moves.push(m); if (G.pos.side === G.me) confirmFlag = false; G.pos.make(m); if (follow) V = G.moves.length; hint = 0; G.open = opening(G.moves); keep();
   // A piece you've picked up during their move stays in your hand, unless they took it
   if (G.pos.side !== G.me || sel >= 0 && G.pos.b[sel] >> 3 !== G.me || sel >= 0 && !G.pos.b[sel]) { sel = -1; drag = null }
   $('#say').textContent = (G.pos.side === G.me ? 'They play ' : 'You play ') + G.sans.at(-1); feel(got ? 22 : 12); land(m, piece, got, G.pos.check()); paint(); turn();
 }
 function finish(o) {
-  const s = o.w === 2 ? .5 : o.w === G.me ? 1 : 0, was = S.elo; G.res = { s, how: o.how }; G.was = was; G.bot = level(G); busy = false; sel = -1; drag = null; if (pre) pre = null; spare(farewell); paint();
+  const s = o.w === 2 ? .5 : o.w === G.me ? 1 : 0, was = S.elo; G.res = { s, how: o.how }; G.was = was; G.bot = level(G); busy = confirmFlag = false; sel = -1; drag = null; if (pre) pre = null; spare(farewell); paint();
   if (!G.free) { S.elo = Math.max(100, S.elo + gain(was, G.bot, s)); S.best = Math.max(S.best, S.elo); S.hist.push({ s, e: S.elo }) }
   G.now = S.elo; S.games.unshift({ id: G.id, date: Date.now(), me: G.me, bot: G.bot, moves: G.moves, free: G.free, res: G.res, was, now: S.elo, ...(G.at ? { bend: 0 } : {}) }); S.games.length = Math.min(S.games.length, 300); S.cur = null; save();
   go(climb(was), 0); panel(); setTimeout(() => go(climb(S.elo), 1300), 500); setTimeout(() => G.res && ENDS[s](), 520); setTimeout(readGames, 2600); feel([14, 60, 14, 60, 30]); if (s === 1) { const p = middle(G.pos.king[G.me ^ 1]); setTimeout(() => screen === 'play' && G.res && window.marbling?.bloom(...p), 450) }
@@ -398,7 +398,7 @@ const A = {
   shut() { if (screen === 'study') { desk = null; rest(); quit(); show('home'); return studies() } if (screen === 'look') quit(); else if (!G.res) { quit(); busy = false; keep() } show('home') },
   to(n) { V = +n; sel = -1; screen === 'look' ? weigh() : (paint(), panel()) }, step(n) { V = clamp(V + +n, 0, G.moves.length); tap(700, .12); weigh() },
   rejoin() { rejoin(); weigh() }, best() { const m = evals[V]?.move; m && attempt(m) },
-  hint: help, undo: back, flag() { confirmFlag = true; panel() }, no() { confirmFlag = false; panel() }, yes() { quit(); finish({ w: G.me ^ 1, how: 'resigning' }) },
+  hint: help, undo: back, flag() { confirmFlag = true; pre = null; paint(); panel() }, no() { confirmFlag = false; panel() }, yes() { quit(); finish({ w: G.me ^ 1, how: 'resigning' }) },
   look() { const g = G; load(g, g.moves.length); show('look'); weigh() }, see(n) { const g = S.games.find(g => g.id === +n); $('#over').hidden = true; load(g, 0); show('look'); weigh() },
   pgn() { let t = ''; G.sans.forEach((s, i) => t += (i % 2 ? '' : i / 2 + 1 + '. ') + s + ' '); const r = G.res.s === .5 ? '1/2-1/2' : (G.res.s === 1) === !G.me ? '1-0' : '0-1', n = [`Étude ${G.bot}`, 'Me']; copy(`[White "${n[G.me ^ 1]}"]\n[Black "${n[G.me]}"]\n[Result "${r}"]\n\n${t}${r}`) },
   drop() { if (!confirmFlag) { confirmFlag = true; return panel() } S.games = S.games.filter(g => g.id !== G.id); save(); show('home'); S.games.length && hang() },
@@ -416,4 +416,11 @@ boot(); paper(); show('home'); shape();
 // On its own site it's an app that works offline. Inside Claude there's nothing to install.
 // Asks for your rating and games to be kept when space runs low
 if (matchMedia('(display-mode:standalone)').matches) navigator.storage?.persist?.().catch(() => { });
-if ('serviceWorker' in navigator && /github\.io$/.test(location.hostname)) navigator.serviceWorker.register('sw.js');
+if ('serviceWorker' in navigator && /github\.io$/.test(location.hostname)) {
+  const sw = navigator.serviceWorker; let ready = false, asked = Date.now(); sw.register('sw.js').catch(() => { });
+  // A new version is waiting. It takes over on the title screen, never over a game, and otherwise the next time the app opens
+  const renew = () => { if (!ready || screen !== 'home' || !$('#over').hidden) return; try { if (Date.now() - sessionStorage.renewed < 6e5) return; sessionStorage.renewed = Date.now() } catch { return } location.reload() };
+  sw.addEventListener('message', e => { if (e.data === 'new') { ready = true; renew() } });
+  // A phone can keep the app open for days, so look again when you come back to it, once an hour at most
+  document.addEventListener('visibilitychange', () => { if (document.hidden) return; renew(); if (Date.now() - asked > 36e5) { asked = Date.now(); sw.controller?.postMessage('check') } });
+}
