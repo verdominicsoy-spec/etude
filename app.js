@@ -151,7 +151,7 @@ async function turn() {
   if (G !== g || G.moves.length !== n || !live()) return; busy = false; if (a.at) { G.bend = a.bend; G.at.push(Math.round(a.at)) } spare(() => remark(m, a.lead)); move(m);
 }
 function move(m) {
-  if (screen === 'study') return answer(m);
+  if (screen === 'study') return answer(m); if (screen === 'look') return attempt(m);
   // What they say goes up as their piece comes down
   if (G.pos.side === G.me) G.took = performance.now() - G.since; else if (G.after) { const s = G.after; G.after = null; G.moves.push(m); say(s); G.moves.pop() }
   const got = G.pos.b[to(m)] || (G.pos.b[from(m)] & 7) === 1 && (from(m) & 7) !== (to(m) & 7), piece = G.pos.b[from(m)], follow = V === G.moves.length; G.legal = null; G.sans.push(G.pos.san(m)); G.moves.push(m); G.pos.make(m); if (follow) V = G.moves.length; hint = 0; confirmFlag = false; G.open = opening(G.moves); keep();
@@ -226,7 +226,7 @@ function people(P) {
 }
 
 /* ---------- touching the board ---------- */
-const can = s => live() && !busy && V === G.moves.length && G.pos.side === G.me ? (G.legal ||= G.pos.legal()).filter(m => from(m) === s) : [];
+const can = s => screen === 'look' ? (G.view.mine ||= G.view.legal()).filter(m => from(m) === s) : live() && !busy && V === G.moves.length && G.pos.side === G.me ? (G.legal ||= G.pos.legal()).filter(m => from(m) === s) : [];
 // While they think you can line up one move. Anything the piece could ever do counts, since the board is about to change
 const waiting = () => live() && V === G.moves.length && G.pos.side !== G.me;
 function reach(s) {
@@ -239,9 +239,9 @@ function reach(s) {
 function shake(s) { const n = pcs.find(o => o.s === s)?.e; if (!n) return; n.classList.remove('no'); n.offsetWidth; n.classList.add('no') }
 const spot = e => { const r = $('#board').getBoundingClientRect(), x = Math.floor((e.clientX - r.left) / r.width * 8), y = Math.floor((e.clientY - r.top) / r.height * 8); return x < 0 || y < 0 || x > 7 || y > 7 ? -1 : G.me ? y * 16 + 7 - x : (7 - y) * 16 + x };
 function down(e) {
-  if (!e.isPrimary || e.target.closest('#pick') || !live()) return; felt = carried = false; const s = spot(e); if (V !== G.moves.length) { V = G.moves.length; paint(); return panel() }
+  const free = screen === 'look'; if (!e.isPrimary || e.target.closest('#pick') || !free && !live()) return; felt = carried = false; const s = spot(e); if (!free && V !== G.moves.length) { V = G.moves.length; paint(); return panel() }
   if (sel >= 0 && s !== sel && aim(sel, s)) return; pre = null;
-  const p = s >= 0 && G.pos.b[s]; if (!p || p >> 3 !== G.me || !reach(s).length) { sel = -1; paint(); if (p && p >> 3 === G.me && !busy) shake(s); return }
+  const P = free ? G.view : G.pos, us = free ? P.side : G.me, p = s >= 0 && P.b[s]; if (!p || p >> 3 !== us || !reach(s).length) { sel = -1; paint(); if (p && p >> 3 === us && !busy) shake(s); return }
   drag = { o: pcs.find(o => o.s === s), s, x: e.clientX, y: e.clientY, on: false, again: sel === s }; sel = s; $('#board').setPointerCapture(e.pointerId); feel(6); paint();
 }
 function shift(e) {
@@ -253,10 +253,10 @@ function lift(e) { if (!drag) return; const d = drag, s = spot(e); drag = null; 
 function aim(a, b) {
   if (waiting()) { if (!reach(a).includes(b)) return false; pre = { f: a, t: b }; sel = -1; carried = false; feel(8); tap(700, .12); paint(); $('#say').textContent = `Premove ${sqName(a)} to ${sqName(b)}`; return true }
   const L = can(a).filter(m => to(m) === b); if (!L.length) return false; if (L.length === 1) { move(L[0]); return true }
-  const e = document.createElement('div'); e.id = 'pick'; e.innerHTML = `<div class="cut">${L.map(m => `<button class="cut" data-m="${m}" aria-label="${['', '', 'Knight', 'Bishop', 'Rook', 'Queen'][promo(m)]}">${use(G.me << 3 | promo(m))}</button>`).join('')}</div>`;
+  const e = document.createElement('div'); e.id = 'pick'; e.innerHTML = `<div class="cut">${L.map(m => `<button class="cut" data-m="${m}" aria-label="${['', '', 'Knight', 'Bishop', 'Rook', 'Queen'][promo(m)]}">${use(b >> 4 ? promo(m) : 8 | promo(m))}</button>`).join('')}</div>`;
   // The tap that opened this ends on top of it, so only listen once a new one begins
-  let mine = false; e.onpointerdown = () => mine = true;
-  e.onclick = v => { if (!mine && v.detail) return; const b = v.target.closest('button'), g = G; pressed(() => { e.remove(); if (G !== g || !live()) return; b ? move(+b.dataset.m) : (sel = -1, paint()) }) }; $('#board').append(e); snip(e); return true;
+  let mine = false; const v0 = V; e.onpointerdown = () => mine = true;
+  e.onclick = v => { if (!mine && v.detail) return; const b = v.target.closest('button'), g = G; pressed(() => { e.remove(); if (G !== g || V !== v0 || screen !== 'look' && !live()) return; b ? move(+b.dataset.m) : (sel = -1, paint()) }) }; $('#board').append(e); snip(e); return true;
 }
 
 /* ---------- the card ---------- */
@@ -274,18 +274,35 @@ function follow(glide, sc) {
   m.scrollTo({ left: on.offsetLeft - m.offsetLeft - m.clientWidth / 2, top: on.offsetTop - m.offsetTop - 60, behavior: glide && !still.matches ? 'smooth' : 'instant' });
 }
 // Looking back: who's better on this move, and what was best
-const edge = n => { const v = evals[n]; if (v) return clamp(1 / (1 + 10 ** ((G.me ? v.score : -v.score) / 400)), .03, .97); return n === G.moves.length && G.pos.over() ? G.res.s === 1 ? .97 : G.res.s ? .5 : .03 : null };
+const edge = (n, g = G, ev = evals) => { const v = ev[n]; if (v) return clamp(1 / (1 + 10 ** ((g.me ? v.score : -v.score) / 400)), .03, .97); const o = n === g.moves.length && g.pos.over(); return o ? o.w === 2 ? .5 : o.w === g.me ? .97 : .03 : null };
+// What if: from any point in a finished game you can pick up a piece, either side's, and try something else. The game itself is kept here, untouched
+let was0 = null;
+function attempt(m) {
+  if (m === G.moves[V]) { V++; sel = -1; carried = false; tap(700, .12); return weigh() } // what was played, so nothing's different yet
+  if (was0 && V === was0.v && m === was0.g.moves[V]) { rejoin(); V++; tap(700, .12); return weigh() }
+  const P = G.view, p = P.b[from(m)], got = P.b[to(m)] || extra(m) === 2; if (!was0) was0 = { g: G, v: V, evals }; else was0.v = Math.min(was0.v, V);
+  G = { ...G, moves: [...G.moves.slice(0, V), m] }; evals = evals.slice(0, V + 1); name(); V = G.moves.length; confirmFlag = false; feel(12); land(m, p, got, G.pos.check()); $('#say').textContent = G.sans.at(-1); weigh();
+}
+function rejoin() { if (!was0) return; G = was0.g; V = was0.v; evals = was0.evals; was0 = null; drag = null }
+// How the first move you tried compares with the one in the game
+function versus() {
+  if (!was0 || V !== was0.v + 1) return ''; const { g, v } = was0, m = g.moves[v]; if (m === undefined) return '';
+  const val = (h, ev) => { const e = ev[v + 1]; if (e) return clamp(e.score, -1200, 1200); const o = v + 1 === h.moves.length && h.pos.over(); return o ? o.w === 2 ? 0 : o.w ? -1200 : 1200 : null }, a = val(G, evals), b = val(g, was0.evals); if (a === null || b === null) return '';
+  const d = (a - b) * (v % 2 ? -1 : 1); return `${d >= 60 ? 'Better than' : d <= -60 ? 'Not as good as' : 'About as good as'} ${g.sans[v]}, which ${v % 2 === g.me ? 'you' : 'they'} played`;
+}
 function verdict() {
   const v = evals[V], P = G.view || G.pos, o = P.over(); let t = 'Looking', c = v?.score; if (c !== undefined) { const m = G.me ? -c : c, who = m > 0 ? 'You’re' : 'They’re'; t = Math.abs(c) > 29000 ? `${m > 0 ? 'You mate' : 'They mate'} in ${Math.ceil((30000 - Math.abs(c)) / 2)}` : Math.abs(m) < 40 ? 'Even' : `${who} ${Math.abs(m) > 500 ? 'winning' : Math.abs(m) > 150 ? 'better' : 'a touch better'}` }
-  if (o) t = how(G.res);
-  return `<div class="turn"><h2>${t}</h2>${o ? '' : `<span class="sub">${V ? 'Move ' + Math.ceil(V / 2) : 'Start'}</span>`}</div><p class="sub ${confirmFlag ? 'up' : ''}">${confirmFlag ? 'Tap the bin again to take this one down' : o ? esc(G.open || 'Untitled') : slip(V) ? `A slip. ${play(G.moves.slice(0, V - 1)).san(evals[V - 1].move)} was better` : v?.move ? `Best here is ${P.san(v.move)}${G.sans[V] ? G.sans[V] === P.san(v.move) ? ', and it was played' : `, ${P.side === G.me ? 'you' : 'they'} played ${G.sans[V]}` : ''}` : '&nbsp;'}</p>`;
+  if (o) t = !was0 ? how(G.res) : o.w === 2 ? cap1(o.how) : o.w === G.me ? 'Checkmate, to you' : 'Checkmate, to them';
+  return `<div class="turn"><h2>${t}</h2>${o ? '' : `<span class="sub">${V ? 'Move ' + Math.ceil(V / 2) : 'Start'}</span>`}</div><p class="sub ${confirmFlag ? 'up' : ''}">${confirmFlag ? 'Tap the bin again to take this one down' : versus() || (o ? esc(G.open || 'Untitled') : slip(V) ? `A slip. ${play(G.moves.slice(0, V - 1)).san(evals[V - 1].move)} was better` : v?.move ? `Best here is ${P.san(v.move)}${G.sans[V] ? G.sans[V] === P.san(v.move) ? ', and it was played' : `, ${P.side === G.me ? 'you' : 'they'} ${was0 && V >= was0.v ? 'tried' : 'played'} ${G.sans[V]}` : ''}` : '&nbsp;')}</p>`;
 }
 // The whole game as a tide line. Above the middle it's yours, below it's theirs. It fills in as the engine reads
 function tide() {
-  const N = G.moves.length || 1, x = n => n / N * 100, y = e => (1 - e) * 100, runs = []; let run, h = '', dots = '';
+  const N = Math.max(G.moves.length, was0?.g.moves.length || 0) || 1, x = n => n / N * 100, y = e => (1 - e) * 100, runs = []; let run, h = '', dots = '';
   for (let n = 0; n <= G.moves.length; n++) { const e = edge(n); if (e === null) { run = null; continue } run || runs.push(run = []); run.push([x(n), y(e)]); if (slip(n)) dots += `<i class="slid" style="left:${x(n)}%;top:${y(e)}%"></i>` }
+  // While you try something, the game as it went stays behind it, faint
+  if (was0) { const { g, v, evals: ev } = was0; let d = ''; for (let n = v; n <= g.moves.length; n++) { const e = edge(n, g, ev); if (e !== null) d += (d ? 'L' : 'M') + `${x(n).toFixed(2)} ${y(e).toFixed(2)}` } if (d) h += `<path class="went" vector-effect="non-scaling-stroke" d="${d}"/>` }
   for (const p of runs) { const l = p.map(q => q.map(k => k.toFixed(2)).join(' ')).join('L'); h += `<path class="fill" d="M${p[0][0].toFixed(2)} 50L${l}L${p.at(-1)[0].toFixed(2)} 50Z"/><path class="run" vector-effect="non-scaling-stroke" d="M${l}"/>` }
-  const e = edge(V), full = Math.ceil(G.moves.length / 2), gap = [5, 10, 20, 50].find(g => full / g <= 6) || 100; let marks = ''; for (let k = gap; k * 2 - 1 < N * .96; k += gap) marks += `<small style="left:${x(k * 2 - 1)}%">${k}</small>`;
+  const e = edge(V), full = Math.ceil(N / 2), gap = [5, 10, 20, 50].find(g => full / g <= 6) || 100; let marks = ''; for (let k = gap; k * 2 - 1 < N * .96; k += gap) marks += `<small style="left:${x(k * 2 - 1)}%">${k}</small>`;
   return `<div class="sea" role="img" aria-label="Who was ahead, move by move. Above the middle is you, below is them"><svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><defs><linearGradient id="tidal" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="0" y2="100"><stop offset=".5" class="mine"/><stop offset=".5" class="theirs"/></linearGradient></defs>${h}<line x1="0" x2="100" y1="50" y2="50" vector-effect="non-scaling-stroke"/></svg><b>You</b><b>Them</b>${dots}<i class="now" style="left:${x(V)}%"></i>${e === null ? '' : `<i class="here" style="left:${x(V)}%;top:${y(e)}%"></i>`}</div><div class="nums" aria-hidden="true">${marks}</div>`;
 }
 // Slide along it to go through the game. The engine waits until you let go
@@ -294,7 +311,7 @@ function surf(e) {
   const r = $('.sea')?.getBoundingClientRect(); if (!r) return; const n = clamp(Math.round((e.clientX - r.left) / r.width * G.moves.length), 0, G.moves.length); if (n === V) return;
   V = n; feel(5); paint(); $('#body .top').innerHTML = verdict(); $('.tide').innerHTML = tide(); document.querySelectorAll('.moves button').forEach(b => b.classList.toggle('on', +b.dataset.n === V)); follow(false);
 }
-$('#body').addEventListener('pointerdown', e => { if (screen !== 'look' || !e.isPrimary || !e.target.closest('.tide')) return; tiding = true; confirmFlag = false; quit(); $('#body').setPointerCapture(e.pointerId); surf(e) });
+$('#body').addEventListener('pointerdown', e => { if (screen !== 'look' || !e.isPrimary || !e.target.closest('.tide')) return; tiding = true; confirmFlag = false; sel = -1; if (was0) { rejoin(); paint(); panel() } quit(); $('#body').setPointerCapture(e.pointerId); surf(e) });
 $('#body').addEventListener('pointermove', e => tiding && surf(e));
 ['pointerup', 'pointercancel'].forEach(k => $('#body').addEventListener(k, () => { if (!tiding) return; tiding = false; if (screen === 'look') weigh() }));
 function panel() {
@@ -306,7 +323,7 @@ function panel() {
     go(S.elo ? climb(S.elo) : .5);
   } else if (screen === 'study') h = lectern();
   else if (screen === 'look') {
-    h = `<div class="top">${verdict()}</div><div class="tide">${tide()}</div>${list()}<div class="acts">${rnd1('shut', 'home', 'Close')}${rnd1('step" data-n="-1', 'left', 'Back a move', !V)}${rnd1('step" data-n="1', 'right', 'On a move', V >= G.moves.length)}<span></span>${rnd1('pgn', 'copy', 'Copy the game')}${rnd1('drop', 'bin', confirmFlag ? 'Tap again to delete' : 'Delete')}</div>`;
+    h = `<div class="top">${verdict()}</div><div class="tide">${tide()}</div>${list()}<div class="acts${was0 ? ' trying' : ''}">${rnd1('shut', 'home', 'Close')}${rnd1('step" data-n="-1', 'left', 'Back a move', !V)}${rnd1('step" data-n="1', 'right', 'On a move', V >= G.moves.length)}${was0 ? rnd1('best', 'hint', 'Play the best move', !evals[V]?.move) + btn('rejoin', 'Back to game', 'go') : `<span></span>${rnd1('pgn', 'copy', 'Copy the game')}${rnd1('drop', 'bin', confirmFlag ? 'Tap again to delete' : 'Delete')}`}</div>`;
   } else if (G.res) {
     const slips = S.games.find(g => g.id === G.id)?.slips?.length, d = G.now - G.was, up = rank(G.now)[1] > rank(G.was)[1];
     h = `<div class="end"><div><h2>${up ? `You’re ${rank(G.now)[0]} now` : how(G.res)}</h2><p class="sub">${esc(G.open || 'Untitled')}, ${slips ? `${slips} to study` : many(Math.ceil(G.moves.length / 2), 'move')}</p></div><div><p class="big">${G.now}</p><p class="sub ${d > 0 && !G.free ? 'up' : ''}">${G.free ? 'Not rated' : d > 0 ? 'Up ' + d : d < 0 ? 'Down ' + -d : 'No change'}</p></div></div><div class="acts">${rnd1('shut', 'home', 'Home')}${btn('look', 'Look back')}${btn('new', 'Again', 'go')}</div>`;
@@ -327,12 +344,20 @@ function slip(n) {
   const me = v => clamp(G.me ? -v.score : v.score, -900, 900); return me(a) > -600 && me(a) - me(b) >= 150;
 }
 async function weigh() { // what the engine makes of the move on screen
-  paint(); panel(); const g = G, v = V; quit(); if (evals[v] && !evals[v].quick || play(G.moves.slice(0, v)).over()) return sweep(); await new Promise(r => setTimeout(r, 160)); if (G !== g || V !== v || screen !== 'look') return;
-  const r = await engine({ moves: G.moves.slice(0, v), ms: 600 }); if (G === g) { evals[v] = r; if (V === v && screen === 'look') { paint(); panel(); sweep() } }
+  sel = -1; drag = null; paint(); panel(); const g = G, v = V; quit(); if (evals[v] && !evals[v].quick || play(G.moves.slice(0, v)).over()) return sweep(); await new Promise(r => setTimeout(r, 160)); if (G !== g || V !== v || screen !== 'look') return;
+  const r = await engine({ moves: G.moves.slice(0, v), ms: 600 }); if (G === g) { evals[v] = r; if (V === v && screen === 'look') { if (!$('#pick')) paint(); panel(); sweep() } }
 }
 // With nothing else to do, it reads through the rest of the game
 async function sweep() {
-  const g = G, v = V; for (let n = 0; n <= g.moves.length; n++) {
+  const g = G, v = V;
+  if (was0) { // the move it's being compared with gets a proper look first, then the rest of the game as it went
+    const w = was0, all = w.g.moves.map((_, n) => n + 1), first = v === w.v + 1 ? v : -1; for (const n of [first, 0, ...all]) {
+      if (n < 0 || n > w.g.moves.length || w.evals[n] && !(n === first && w.evals[n].quick) || play(w.g.moves.slice(0, n)).over()) continue;
+      const r = await engine({ moves: w.g.moves.slice(0, n), ms: n === first ? 600 : 110 }); if (G !== g || V !== v || screen !== 'look') return;
+      w.evals[n] = n === first ? r : { ...r, quick: true }; if (n <= w.v) evals[n] = w.evals[n]; const t = $('.tide'); if (t) t.innerHTML = tide(); if (n === first) $('#body .top').innerHTML = verdict();
+    } return;
+  }
+  for (let n = 0; n <= g.moves.length; n++) {
     if (evals[n] || play(g.moves.slice(0, n)).over()) continue; const r = await engine({ moves: g.moves.slice(0, n), ms: 110 }); if (G !== g || V !== v || screen !== 'look') return;
     evals[n] = { ...r, quick: true }; [n, n + 1].forEach(k => k && $(`.moves [data-n="${k}"]`)?.classList.toggle('slip', slip(k))); const w = $('.tide'); if (w) w.innerHTML = tide();
   }
@@ -346,7 +371,7 @@ function floor() {
   return h;
 }
 function show(s) {
-  screen = s; confirmFlag = false; if (!(s === 'play' && G.res)) spare(() => window.marbling?.clear()); document.body.className = s === 'home' ? 'home' : s === 'play' ? 'live' : s === 'study' ? 'look study' : 'look';
+  screen = s; confirmFlag = false; was0 = null; if (!(s === 'play' && G.res)) spare(() => window.marbling?.clear()); document.body.className = s === 'home' ? 'home' : s === 'play' ? 'live' : s === 'study' ? 'look study' : 'look';
   if (s === 'home') $('#wall').innerHTML = `<div id="poster"><svg class="art" viewBox="50 150 290 230" preserveAspectRatio="xMidYMid meet" aria-hidden="true">${floor()}<g class="b" transform="translate(76 152) rotate(-2 90 90) scale(1.9)"><use href="#p6" width="100" height="100"/></g><g class="clay" transform="translate(236 252) rotate(4 40 40) scale(.8)"><use href="#p1" width="100" height="100"/></g></svg><i style="position:absolute;inset:0;background:var(--grain) 0 0/85px"></i><div><h1>Étude</h1><p>Chess that keeps up with you</p><button id="ver" data-a="news">Version ${LOG[0][0]}. ${LOG[0][1]}${ico('right')}</button></div></div>`;
   else board(); panel(); sheet();
 }
@@ -370,6 +395,7 @@ const A = {
   study() { studies(); readGames() }, begin, slip(id) { const x = allSlips().find(x => x.id === id); x && sit([x]) }, idea(k) { const n = IDEAS[k].map((_, i) => i), u = n.filter(i => !(notes().ideas[k] || []).includes(i)); sit((u.length ? u : n).slice(0, 5).map(i => lesson(k, i))) }, clue, reveal, retry, next,
   shut() { if (screen === 'study') { desk = null; rest(); quit(); show('home'); return studies() } if (screen === 'look') quit(); else if (!G.res) { quit(); busy = false; keep() } show('home') },
   to(n) { V = +n; sel = -1; screen === 'look' ? weigh() : (paint(), panel()) }, step(n) { V = clamp(V + +n, 0, G.moves.length); tap(700, .12); weigh() },
+  rejoin() { rejoin(); weigh() }, best() { const m = evals[V]?.move; m && attempt(m) },
   hint: help, undo: back, flag() { confirmFlag = true; panel() }, no() { confirmFlag = false; panel() }, yes() { quit(); finish({ w: G.me ^ 1, how: 'resigning' }) },
   look() { const g = G; load(g, g.moves.length); show('look'); weigh() }, see(n) { const g = S.games.find(g => g.id === +n); $('#over').hidden = true; load(g, 0); show('look'); weigh() },
   pgn() { let t = ''; G.sans.forEach((s, i) => t += (i % 2 ? '' : i / 2 + 1 + '. ') + s + ' '); const r = G.res.s === .5 ? '1/2-1/2' : (G.res.s === 1) === !G.me ? '1-0' : '0-1', n = [`Étude ${G.bot}`, 'Me']; copy(`[White "${n[G.me ^ 1]}"]\n[Black "${n[G.me]}"]\n[Result "${r}"]\n\n${t}${r}`) },

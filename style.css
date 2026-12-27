@@ -94,7 +94,7 @@ background:linear-gradient(155deg,light-dark(#fff6,#fff2) 0,#fff0 34% 72%,light-
 .look:not(.study) #bar{display:none}.turn{display:flex;align-items:baseline;justify-content:space-between;gap:10px}.turn .sub{flex:none}
 .tide{flex:1 1 0;min-height:24px;max-height:120px;margin-top:6px;display:flex;flex-direction:column;container-type:size;touch-action:none;cursor:pointer}.tide *{pointer-events:none}
 .sea{position:relative;flex:1}.sea svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
-.mine{stop-color:var(--clay)}.theirs{stop-color:var(--ink)}.sea .fill{fill:url(#tidal);opacity:.34}.sea .run{fill:none;stroke:url(#tidal);stroke-width:2;stroke-linejoin:round;stroke-linecap:round}.sea line{stroke:color-mix(in srgb,var(--ink) 34%,transparent);stroke-width:1}
+.mine{stop-color:var(--clay)}.theirs{stop-color:var(--ink)}.sea .fill{fill:url(#tidal);opacity:.34}.sea .run{fill:none;stroke:url(#tidal);stroke-width:2;stroke-linejoin:round;stroke-linecap:round}.sea .went{fill:none;stroke:var(--ink);stroke-width:1.5;stroke-dasharray:2 4;stroke-linecap:round;opacity:.55}.sea line{stroke:color-mix(in srgb,var(--ink) 34%,transparent);stroke-width:1}
 .sea b{position:absolute;left:0;top:0;font-size:12px;line-height:1;font-weight:500;color:var(--dim)}.sea b+b{top:auto;bottom:0}
 .sea i{position:absolute}.slid,.here{width:7px;height:7px;margin:-3.5px;border-radius:50% 42% 52% 46%;background:var(--clay);box-shadow:0 0 0 1.5px var(--card)}.here{width:11px;height:11px;margin:-5.5px;background:var(--ink)}.now{top:0;bottom:0;width:1.5px;margin-left:-.75px;background:color-mix(in srgb,var(--ink) 45%,transparent)}
 .nums{position:relative;height:14px;margin-top:3px;flex:none;display:none}.nums small{position:absolute;transform:translateX(-50%);font-size:12px;line-height:14px;color:var(--dim)}@container (min-height:58px){.nums{display:block}}
@@ -176,3 +176,6 @@ background:linear-gradient(155deg,light-dark(#fff6,#fff2) 0,#fff0 34% 72%,light-
 .why{color:var(--ink);line-height:1.32;text-wrap:pretty}.study[data-lay=stack] #card h2{font-size:21px;line-height:1.1}.study[data-lay=stack] #bar{margin-bottom:7px}.study[data-lay=stack] .why{font-size:14.5px;line-height:1.25}.study[data-lay=stack] .acts{padding-top:6px}
 .study .acts .cut{white-space:nowrap}
 @media (min-height:800px){.study[data-lay=stack] .why{font-size:17px;line-height:1.35}.study[data-lay=stack] #card h2{font-size:25px;margin-bottom:4px}}
+
+/* trying something else, in a game you're looking back at */
+[data-lay=side] .trying{flex-wrap:wrap}[data-lay=side] .trying .go{flex:1 0 100%}
