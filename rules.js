@@ -73,8 +73,11 @@ class Pos {
     const p = this.lift(s); this.put(f, promo(m) ? promo(m) | us << 3 : p);
     if (x === 4) { const r = f > s; this.put(r ? f - 1 : f + 1, this.lift(r ? f + 1 : f - 2)) }
     this.castle &= KEEP[s] & KEEP[f];
-    // Only counts as en passant if a pawn is there to take it, so repeated positions compare equal.
-    this.ep = 127; if (x === 1) for (const o of [-1, 1]) if (!(f + o & 136) && this.b[f + o] === (1 | (us ^ 1) << 3)) this.ep = s + f >> 1;
+    // Only counts as en passant if a pawn is there and free to take it, so repeated positions compare equal.
+    this.ep = 127; if (x === 1) for (const o of [-1, 1]) {
+      const b = this.b, q = 1 | (us ^ 1) << 3, e = s + f >> 1; if (f + o & 136 || b[f + o] !== q) continue;
+      b[f + o] = b[f] = 0; b[e] = q; if (!this.hit(this.king[us ^ 1], us)) this.ep = e; b[f + o] = q; b[f] = p; b[e] = 0;
+    }
     this.half = u.got || (p & 7) === 1 ? 0 : this.half + 1; this.full += us; this.side ^= 1;
     this.h1 ^= ZS[0]; this.h2 ^= ZS[1]; this.rest();
     if (this.hit(this.king[us], us ^ 1)) { this.undo(); return false }
